@@ -293,6 +293,7 @@ class EntitlementTest {
         override suspend fun setDarkTheme(dark: Boolean) = Unit
         override fun onboardingDoneFlow(): Flow<Boolean> = MutableStateFlow(false)
         override suspend fun setOnboardingDone() = Unit
+        override suspend fun resetOnboardingDone() = Unit
         override fun taskDailyGoalFlow(): Flow<Int> = MutableStateFlow(0)
         override suspend fun setTaskDailyGoal(goal: Int) = Unit
         override fun taskWeeklyGoalFlow(): Flow<Int> = MutableStateFlow(0)
