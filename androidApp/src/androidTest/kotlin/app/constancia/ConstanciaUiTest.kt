@@ -1819,7 +1819,13 @@ class ConstanciaUiTest {
             .performTextInput("Ler")
         shot("66_primeiro_habito_folha")
         composeRule.onNodeWithTag("habit_save").performClick()
-        // O hábito criado aparece na Hoje.
+        // A folha fecha quando o hábito salva: só então o "Ler"
+        // que resta na árvore é o da Hoje — o campo também dizia
+        // "Ler", então esperar só o texto não provava nada (o print
+        // 67 da 1ª rodada flagrou a folha ainda aberta).
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            !nodesWithTag("habit_name_field")
+        }
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ler") }
         shot("67_primeiro_habito_na_hoje")
     }
