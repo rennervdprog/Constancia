@@ -232,6 +232,8 @@ interface PrefsRepository {
     suspend fun setPro(pro: Boolean)
     fun onboardingDoneFlow(): Flow<Boolean>
     suspend fun setOnboardingDone()
+    /** Só para testes: volta ao estado de primeira abertura. */
+    suspend fun resetOnboardingDone()
 
     // -- Tarefas: recursos das Faixas 1 e 2 --
     /** Item 2: meta diária de tarefas concluídas (0 = desligada). */
