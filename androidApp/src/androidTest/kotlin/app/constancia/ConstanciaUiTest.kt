@@ -1818,7 +1818,11 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("habit_name_field")
             .performTextInput("Ler")
         shot("66_primeiro_habito_folha")
-        composeRule.onNodeWithTag("habit_save").performClick()
+        // performScrollTo antes do clique, como o roteiro 39: com o
+        // teclado aberto, o botão Salvar nasce abaixo da dobra e o
+        // clique direto não chega nele (foi o que derrubou a rodada
+        // 820320f8 — a folha nunca fechou).
+        composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
         // A folha fecha quando o hábito salva: só então o "Ler"
         // que resta na árvore é o da Hoje — o campo também dizia
         // "Ler", então esperar só o texto não provava nada (o print
