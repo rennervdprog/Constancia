@@ -907,6 +907,7 @@ class RepositoryWriteFlowTest {
         override fun onboardingDoneFlow(): Flow<Boolean> =
             MutableStateFlow(true)
         override suspend fun setOnboardingDone() {}
+        override suspend fun resetOnboardingDone() {}
         override fun taskDailyGoalFlow(): Flow<Int> = MutableStateFlow(0)
         override suspend fun setTaskDailyGoal(goal: Int) {}
         override fun taskWeeklyGoalFlow(): Flow<Int> = MutableStateFlow(0)
