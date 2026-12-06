@@ -1434,43 +1434,25 @@ class ConstanciaUiTest {
                 composeRule.onAllNodesWithText("Sem restrições", substring = true)
                     .fetchSemanticsNodes().isNotEmpty(),
         )
-        // CAUSA RAIZ das falhas repetidas (provada pelo print 56a de
-        // 2026-11-08): a caça por semântica "encontra" o cartão
-        // COMPOSTO fora da tela e o performClick cai fora da viewport
-        // — o botão nunca é tocado e nada é postado. O toque certo é
-        // o do openMaisItem: gestos reais até o centro do BOTÃO ficar
-        // na zona segura (150..490) e clique por coordenadas.
+        // O toque no botão de teste já caiu 2× por geometria: o
+        // laço de gestos por coordenadas (2026-11-08) gira 24
+        // rodadas e devolve false quando o botão nunca entra na zona
+        // segura — na rodada 47694631352 ele não entrou nenhuma vez
+        // (o app estava em 1º plano, o cartão e a linha da bateria
+        // foram achados; só o clique por coordenada falhou). O
+        // padrão que funciona neste arquivo é o do roteiro 39:
+        // performScrollTo (rola a lista E força o layout do nó)
+        // + performClick (ação de semântica, sem coordenada — a
+        // barra flutuante não atrapalha). Sem fallback mentiroso:
+        // ou o clique sai, ou devolve false.
         fun tapTestButton(): Boolean {
-            // Gestos reais até o centro do botão entrar na zona
-            // visível segura, tratando os três estados do nó: ausente
-            // (não composto), presente sem layout (bounds VAZIO —
-            // centro 0,0, que fazia o laço antigo rolar para o lado
-            // errado) e fora da zona. Sem fallback mentiroso: ou o
-            // clique sai em coordenada visível, ou devolve false.
-            var rounds = 0
-            while (rounds < 24) {
+            return runCatching {
+                composeRule.onNodeWithTag("notif_test_btn")
+                    .performScrollTo()
+                    .performClick()
                 composeRule.waitForIdle()
-                val node = runCatching {
-                    composeRule.onNodeWithTag("notif_test_btn")
-                        .fetchSemanticsNode()
-                }.getOrNull()
-                val b = node?.boundsInRoot
-                when {
-                    b == null || b.height <= 0f || b.center.y > 520f ->
-                        device.swipe(160, 470, 160, 300, 12)
-                    b.center.y < 120f ->
-                        device.swipe(160, 300, 160, 470, 12)
-                    else -> {
-                        device.click(
-                            b.center.x.toInt(), b.center.y.toInt(),
-                        )
-                        composeRule.waitForIdle()
-                        return true
-                    }
-                }
-                rounds++
-            }
-            return false
+                true
+            }.getOrDefault(false)
         }
         org.junit.Assert.assertTrue(tapTestButton())
         shot("56a_cartao_notificacoes")
