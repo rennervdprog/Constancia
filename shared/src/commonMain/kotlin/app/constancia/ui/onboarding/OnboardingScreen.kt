@@ -117,9 +117,15 @@ fun shouldShowOnboarding(onboardingDone: Boolean?, revisit: Boolean): Boolean {
  * 3 telas, sem paywall. A primeira abertura mostra o fluxo uma única
  * vez; depois ele só volta por "Telas iniciais" na aba Mais.
  */
+/**
+ * M5 (Fase 3): o fim do fluxo tem DOIS destinos — concluir a última
+ * tela ([onFinish]) abre a folha do primeiro hábito na primeira
+ * abertura; [onSkip] ("Pular") só fecha, sem folha, sempre.
+ */
 @Composable
 fun OnboardingScreen(
     onFinish: () -> Unit,
+    onSkip: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var page by remember { mutableStateOf(0) }
@@ -215,7 +221,7 @@ fun OnboardingScreen(
                         RoundedCornerShape(99.dp),
                     )
                     .testTag("onboarding_skip")
-                    .clickable(onClick = onFinish)
+                    .clickable(onClick = onSkip)
                     .padding(horizontal = 13.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -362,8 +368,10 @@ fun OnboardingScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 if (isLast) {
+                    // M5 (Fase 3): o fim do onboarding é criar o
+                    // primeiro hábito — a Hoje nunca nasce vazia.
                     CtaButton(
-                        text = "Começar",
+                        text = "Criar meu primeiro hábito",
                         onClick = onFinish,
                         tag = "onboarding_finish",
                     )
