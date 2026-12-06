@@ -1795,6 +1795,66 @@ class ConstanciaUiTest {
         org.junit.Assert.assertEquals(2, totalHabits)
         shot("65_desafio_toque_duplo_um_habito")
     }
+
+    @Test
+    fun roteiro40_onboardingTerminaCriandoPrimeiroHabito() {
+        // M5 (Fase 3): a primeira abertura termina criando o 1º
+        // hábito — a Hoje nunca nasce vazia. O setup marca o
+        // onboarding como concluído p/ todos os testes; aqui a gente
+        // desfaz (resetOnboardingDone) e o AppContent reage ao Flow.
+        runBlocking { deps.prefs.resetOnboardingDone() }
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("onboarding_screen")
+        }
+        composeRule.onNodeWithTag("onboarding_next").performClick()
+        composeRule.onNodeWithTag("onboarding_next").performClick()
+        composeRule.onNodeWithText("Criar meu primeiro hábito")
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("onboarding_finish").performClick()
+        // A folha de hábito abre por cima da Hoje.
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("habit_name_field")
+        }
+        composeRule.onNodeWithTag("habit_name_field")
+            .performTextInput("Ler")
+        shot("66_primeiro_habito_folha")
+        composeRule.onNodeWithTag("habit_save").performClick()
+        // O hábito criado aparece na Hoje.
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ler") }
+        shot("67_primeiro_habito_na_hoje")
+    }
+
+    @Test
+    fun roteiro41_onboardingPularERevisitaSemFolhaDeHabito() {
+        // M5 (Fase 3): "Pular" fecha sem abrir a folha, e rever as
+        // telas pela aba Mais também não abre — só a conclusão da
+        // primeira abertura abre.
+        runBlocking { deps.prefs.resetOnboardingDone() }
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("onboarding_screen")
+        }
+        composeRule.onNodeWithTag("onboarding_skip").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("SEU DIA")
+        }
+        org.junit.Assert.assertFalse(nodesWithTag("habit_name_field"))
+        val totalHabits = runBlocking {
+            deps.habits.habitsFlow().first().size
+        }
+        org.junit.Assert.assertEquals(0, totalHabits)
+        // Revisita: Telas iniciais pela Mais → concluir → sem folha.
+        composeRule.onNodeWithTag("tab_MAIS").performClick()
+        openMaisItem("mais_onboarding")
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("onboarding_screen")
+        }
+        composeRule.onNodeWithTag("onboarding_next").performClick()
+        composeRule.onNodeWithTag("onboarding_next").performClick()
+        composeRule.onNodeWithTag("onboarding_finish").performClick()
+        composeRule.waitForIdle()
+        org.junit.Assert.assertFalse(nodesWithTag("habit_name_field"))
+        composeRule.onNodeWithTag("mais_list").assertIsDisplayed()
+    }
 }
 
 /**
