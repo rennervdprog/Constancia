@@ -238,7 +238,20 @@ fun AppContent(deps: AppDeps) {
         // e volta intacto quando o fluxo termina.
         if (showOnboarding) {
             OnboardingScreen(
+                // M5 (Fase 3): concluir a última tela na PRIMEIRA
+                // abertura abre a folha do primeiro hábito (o portão
+                // de teto passa: são 0 hábitos). Rever pelas Telas
+                // iniciais (showOnboardingAgain) nunca abre a folha.
                 onFinish = {
+                    val firstRun = !showOnboardingAgain
+                    scope.launch {
+                        deps.prefs.setOnboardingDone()
+                        showOnboardingAgain = false
+                    }
+                    if (firstRun) requestNewHabit()
+                },
+                // "Pular" só fecha — nunca abre a folha.
+                onSkip = {
                     scope.launch {
                         deps.prefs.setOnboardingDone()
                         showOnboardingAgain = false
