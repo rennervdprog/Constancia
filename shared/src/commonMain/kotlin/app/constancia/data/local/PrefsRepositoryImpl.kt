@@ -71,6 +71,11 @@ class PrefsRepositoryImpl : PrefsRepository {
         onboardingDoneState.value = true
     }
 
+    override suspend fun resetOnboardingDone() {
+        settings.putBoolean(KEY_ONBOARDING_DONE, false)
+        onboardingDoneState.value = false
+    }
+
     override fun taskDailyGoalFlow(): Flow<Int> = taskDailyGoalState
 
     override suspend fun setTaskDailyGoal(goal: Int) {
