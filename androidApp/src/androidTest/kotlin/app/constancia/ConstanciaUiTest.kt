@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -433,10 +434,15 @@ class ConstanciaUiTest {
         while (!nodesWith("Prioridade: Média") && expandTries < 4) {
             runCatching {
                 // Lote 1: o cartão "Próxima" duplica o título — a
-                // 2ª ocorrência é a linha da lista.
-                composeRule.onAllNodesWithText("Estudar Kotlin")[1].performClick()
+                // última ocorrência é a linha da lista (o cartão
+                // some da árvore quando rola para fora).
+                composeRule.onAllNodesWithText("Estudar Kotlin").onLast().performClick()
             }
             composeRule.waitForIdle()
+            // Lote 1: o detalhe expandido pode nascer fora da
+            // viewport (o cartão empurrou a lista); rola para
+            // revelá-lo antes de concluir que o toque falhou.
+            swipeList("tasks_list")
             expandTries++
         }
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Prioridade: Média") }
@@ -561,10 +567,15 @@ class ConstanciaUiTest {
         while (!nodesWith("Prioridade: Média") && expandTries < 4) {
             runCatching {
                 // Lote 1: o cartão "Próxima" duplica o título — a
-                // 2ª ocorrência é a linha da lista.
-                composeRule.onAllNodesWithText("Tarefa auditada")[1].performClick()
+                // última ocorrência é a linha da lista (o cartão
+                // some da árvore quando rola para fora).
+                composeRule.onAllNodesWithText("Tarefa auditada").onLast().performClick()
             }
             composeRule.waitForIdle()
+            // Lote 1: o detalhe expandido pode nascer fora da
+            // viewport (o cartão empurrou a lista); rola para
+            // revelá-lo antes de concluir que o toque falhou.
+            swipeList("tasks_list")
             expandTries++
         }
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Prioridade: Média") }
@@ -1371,6 +1382,9 @@ class ConstanciaUiTest {
         }
         // O alvo é o CHIP da linha ("atrasada hoje 00:01") — buscar
         // só "atrasada" casaria também o subtítulo "0 atrasadas".
+        // Lote 1: a linha pode nascer fora da viewport (o cartão
+        // empurrou a lista); rola antes de procurar o chip.
+        swipeList("tasks_list")
         composeRule.waitUntil(timeoutMillis = 8000) {
             composeRule.onAllNodesWithText("atrasada hoje", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
@@ -1452,6 +1466,11 @@ class ConstanciaUiTest {
         // ou o clique sai, ou devolve false.
         fun tapTestButton(): Boolean {
             return runCatching {
+                // Lote 1 (a ordem dos testes mudou): os alarmes do
+                // roteiro 36 podem disparar durante a navegação e se
+                // agrupar com a notificação de teste na bandeja,
+                // escondendo o título — limpa de novo colado no toque.
+                nm.cancelAll()
                 composeRule.onNodeWithTag("notif_test_btn")
                     .performScrollTo()
                     .performClick()
