@@ -13,7 +13,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -169,6 +168,22 @@ class ConstanciaUiTest {
             tries++
         }
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(text) }
+    }
+
+    /**
+     * Toca na ocorrência MAIS BAIXA na tela de um título que aparece
+     * mais de uma vez (Lote 1: o cartão "Próxima" duplica o título da
+     * tarefa — a ordem da árvore não é confiável para dizer qual é a
+     * linha; a geometria é: o cartão fica sempre acima da linha).
+     */
+    private fun tapLowestTitle(title: String) {
+        val nodes = composeRule.onAllNodesWithText(title).fetchSemanticsNodes()
+        if (nodes.isEmpty()) return
+        val idx = nodes.indices.maxByOrNull { nodes[it].boundsInRoot.top } ?: 0
+        runCatching {
+            composeRule.onAllNodesWithText(title)[idx].performClick()
+        }
+        composeRule.waitForIdle()
     }
 
     /**
@@ -430,22 +445,19 @@ class ConstanciaUiTest {
         shot("05_tarefas_hoje")
         // Expande a linha: as ações da tarefa aparecem. O clique pode
         // não injetar de primeira no emulador lento — tenta de novo.
+        // O sinal de "expandiu" é o campo de subtarefa do detalhe
+        // (sempre presente quando aberto); o chip de prioridade pode
+        // nascer fora da viewport e não serve como sinal.
         var expandTries = 0
-        while (!nodesWith("Prioridade: Média") && expandTries < 4) {
-            runCatching {
-                // Lote 1: o cartão "Próxima" duplica o título — a
-                // última ocorrência é a linha da lista (o cartão
-                // some da árvore quando rola para fora).
-                composeRule.onAllNodesWithText("Estudar Kotlin").onLast().performClick()
-            }
-            composeRule.waitForIdle()
-            // Lote 1: o detalhe expandido pode nascer fora da
-            // viewport (o cartão empurrou a lista); rola para
-            // revelá-lo antes de concluir que o toque falhou.
-            swipeList("tasks_list")
+        while (!nodesWithTag("task_detail_sub_input") && expandTries < 4) {
+            // Lote 1: o cartão "Próxima" duplica o título — toca na
+            // ocorrência mais baixa, que é a linha da lista.
+            tapLowestTitle("Estudar Kotlin")
             expandTries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Prioridade: Média") }
+        // O detalhe expandido pode nascer fora da viewport (o cartão
+        // empurrou a lista); rola até o chip de prioridade aparecer.
+        awaitText("Prioridade: Média", "tasks_list")
         // Conclui pela bolinha da linha.
         composeRule.onAllNodesWithTag("task_check")[0].performClick()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Feitas hoje") }
@@ -564,20 +576,15 @@ class ConstanciaUiTest {
         runCatching { device.pressBack() }
         composeRule.waitForIdle()
         var expandTries = 0
-        while (!nodesWith("Prioridade: Média") && expandTries < 4) {
-            runCatching {
-                // Lote 1: o cartão "Próxima" duplica o título — a
-                // última ocorrência é a linha da lista (o cartão
-                // some da árvore quando rola para fora).
-                composeRule.onAllNodesWithText("Tarefa auditada").onLast().performClick()
-            }
-            composeRule.waitForIdle()
-            // Lote 1: o detalhe expandido pode nascer fora da
-            // viewport (o cartão empurrou a lista); rola para
-            // revelá-lo antes de concluir que o toque falhou.
-            swipeList("tasks_list")
+        while (!nodesWithTag("task_detail_sub_input") && expandTries < 4) {
+            // Lote 1: o cartão "Próxima" duplica o título — toca na
+            // ocorrência mais baixa, que é a linha da lista.
+            tapLowestTitle("Tarefa auditada")
             expandTries++
         }
+        // O detalhe expandido pode nascer fora da viewport (o cartão
+        // empurrou a lista); rola até o chip de prioridade aparecer.
+        awaitText("Prioridade: Média", "tasks_list")
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Prioridade: Média") }
         // Subtarefa nova direto no detalhe.
         composeRule.onNodeWithTag("task_detail_sub_input")
@@ -1480,10 +1487,25 @@ class ConstanciaUiTest {
         }
         org.junit.Assert.assertTrue(tapTestButton())
         shot("56a_cartao_notificacoes")
+        // Diagnóstico (Lote 1): se a notificação nem foi postada, a
+        // busca na bandeja falha por outro motivo — prova o post aqui,
+        // antes de culpar a bandeja.
+        val testActive = nm.activeNotifications.any {
+            it.notification.extras.getString("android.title") ==
+                "Teste do Constância"
+        }
+        org.junit.Assert.assertTrue(testActive)
         var found = false
         var attempt = 0
         while (!found && attempt < 2) {
             device.openNotification()
+            // A notificação pode estar agrupada (colapsada) com os
+            // alarmes do roteiro 36 — o título some do grupo fechado.
+            // Tocar no cabeçalho do grupo ("Constância") expande.
+            runCatching {
+                val group = device.findObject(UiSelector().text("Constância"))
+                if (group.exists()) group.click()
+            }
             var shadeTries = 0
             while (!found && shadeTries < 10) {
                 found = device.findObject(
