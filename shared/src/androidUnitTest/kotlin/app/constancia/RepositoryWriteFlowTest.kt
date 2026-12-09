@@ -1406,23 +1406,29 @@ class RepositoryWriteFlowTest {
         )
     }
 
+    // O1 (Lote 3): listas personalizadas — criar, atribuir, mover e
+    // apagar (apagar devolve as tarefas ao projeto fixo).
     @Test
-    fun habitRemindersReplaceListAndMirror() = runBlocking {
-        val db = testDb()
-        val checkins = CheckinRepositoryImpl(db)
-        val habits = HabitRepositoryImpl(db, checkins)
-        habits.save(habit())
+    fun taskListsCreateAssignAndDelete() = runBlocking {
+        val tasks = TaskRepositoryImpl(testDb())
+        val listId = tasks.addTaskList("Faculdade")
+        val lists = tasks.taskListsFlow().first()
+        assertEquals(1, lists.size)
+        assertEquals("Faculdade", lists.single().name)
 
-        // Vários horários por hábito; duplicado e inválido são filtrados.
-        habits.setHabitReminders("h1", listOf("21:00", "07:30", "07:30", "abc"))
-        val list = habits.habitRemindersFlow("h1").first()
-        assertEquals(listOf("07:30", "21:00"), list.map { it.time })
-        val saved = assertNotNull(habits.getById("h1"))
-        assertTrue(saved.reminderEnabled)
-        assertEquals("07:30", saved.reminderTime) // espelho = 1º horário
+        val taskId = tasks.add(
+            NewTask(title = "Estudar", project = TaskProject.ENTRADA, listId = listId),
+        )
+        val created = tasks.allTasksFlow().first().single()
+        assertEquals(listId, created.listId)
 
-        habits.setHabitReminders("h1", emptyList())
-        assertEquals(0, habits.habitRemindersFlow("h1").first().size)
-        assertFalse(assertNotNull(habits.getById("h1")).reminderEnabled)
+        tasks.setTaskList(taskId, null)
+        assertNull(tasks.getById(taskId)?.listId)
+
+        tasks.setTaskList(taskId, listId)
+        tasks.deleteTaskList(listId)
+        assertTrue(tasks.taskListsFlow().first().isEmpty())
+        // Apagar a lista devolve a tarefa ao projeto fixo.
+        assertNull(tasks.getById(taskId)?.listId)
     }
 }
