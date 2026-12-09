@@ -237,6 +237,37 @@ class ConstanciaUiTest {
         composeRule.onNodeWithText(text).performClick()
     }
 
+    /** Como tapTextAtCenter, mas para um nó por tag + índice (botões de
+     *  linha, que não têm texto único). Rola com toques reais até o
+     *  centro ficar na zona segura (140–485) e toca por coordenada. */
+    private fun tapTagAtCenter(tag: String, index: Int = 0) {
+        var rounds = 0
+        while (rounds < 8) {
+            composeRule.waitForIdle()
+            val node = runCatching {
+                composeRule.onAllNodesWithTag(tag)[index].fetchSemanticsNode()
+            }.getOrNull()
+            if (node != null) {
+                val b = node.boundsInRoot
+                when {
+                    b.center.y in 140f..485f -> {
+                        device.click(b.center.x.toInt(), b.center.y.toInt())
+                        composeRule.waitForIdle()
+                        return
+                    }
+                    b.center.y > 485f ->
+                        device.swipe(160, 470, 160, 330, 12)
+                    else ->
+                        device.swipe(160, 330, 160, 470, 12)
+                }
+            } else {
+                device.swipe(160, 470, 160, 330, 12)
+            }
+            rounds++
+        }
+        composeRule.onAllNodesWithTag(tag)[index].performClick()
+    }
+
     /** Espera um texto existir rolando com toques reais na tela. */
     private fun awaitTextReal(text: String, maxSwipes: Int = 10) {
         var tries = 0
@@ -1984,10 +2015,11 @@ class ConstanciaUiTest {
         // viewport (a lista cresceu); rola até ela.
         awaitText("Ler 10 páginas", "tasks_list")
         // Adiar na linha: traz a 2ª linha atrasada (P2) para a tela e
-        // adia — ela vai para amanhã.
+        // adia — ela vai para amanhã. O botão nasce colado na barra
+        // flutuante; o toque no centro seguro (tapTagAtCenter) rola
+        // até ele ficar acima da barra.
         awaitText("Revisar planilha", "tasks_list")
-        composeRule.onAllNodesWithTag("task_row_postpone")[1]
-            .performScrollTo().performClick()
+        tapTagAtCenter("task_row_postpone", 1)
         composeRule.waitUntil(timeoutMillis = 8000) {
             !nodesWith("Revisar planilha")
         }
