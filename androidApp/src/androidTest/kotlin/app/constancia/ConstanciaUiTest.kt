@@ -173,12 +173,17 @@ class ConstanciaUiTest {
     /**
      * Expande a linha clicável pela tag única da linha (Lote 1: o
      * título se duplica no cartão "Próxima", então título e
-     * coordenada não servem de alvo; a tag é da própria Row com o
-     * onToggleExpand). O clique é por semântica, sem coordenada.
+     * coordenada de título não servem de alvo). Falha alto se a tag
+     * não existir (nada de engolir o erro) e toca por coordenada no
+     * centro da Row — performClick por semântica não expandiu a
+     * linha em 11 rodadas de CI, então o toque real é o caminho.
      */
     private fun tapRowNode(title: String) {
-        runCatching {
-            composeRule.onNodeWithTag("task_row_expand").performClick()
+        composeRule.onNodeWithTag("task_row_expand").assertExists()
+        val node = composeRule.onNodeWithTag("task_row_expand").fetchSemanticsNode()
+        val c = node.boundsInRoot.center
+        if (c.y > 0f) {
+            device.click(c.x.toInt(), c.y.toInt())
         }
         composeRule.waitForIdle()
     }
