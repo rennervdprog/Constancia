@@ -60,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -80,7 +81,9 @@ import app.constancia.domain.TaskView
 import app.constancia.domain.WEEKDAYS_ISO_PT
 import app.constancia.domain.applySort
 import app.constancia.domain.canCreateTask
+import app.constancia.domain.dayProgress
 import app.constancia.domain.doneTodayTasks
+import app.constancia.domain.dueLabel
 import app.constancia.domain.encodeRepeatSpec
 import app.constancia.domain.entradaTasks
 import app.constancia.domain.feitasTasks
@@ -88,7 +91,9 @@ import app.constancia.domain.groupByOf
 import app.constancia.domain.groupByValue
 import app.constancia.domain.groupTasks
 import app.constancia.domain.laterTasks
+import app.constancia.domain.nextTask
 import app.constancia.domain.overdueTasks
+import app.constancia.domain.postponeTarget
 import app.constancia.domain.repeatLabel
 import app.constancia.domain.savedViewTasks
 import app.constancia.domain.sortModeOf
@@ -164,6 +169,13 @@ fun TasksScreen(
     var groupBy by remember { mutableStateOf(TaskGroupBy.SESSION) }
     var showFilters by remember { mutableStateOf(false) }
     var doneTodayExpanded by remember { mutableStateOf(false) }
+    // Lote 1 (proposta UX tarefas): filtros rápidos visíveis + seções
+    // recolhíveis da Hoje.
+    var onlyP1 by remember { mutableStateOf(false) }
+    var onlyWithDue by remember { mutableStateOf(false) }
+    var onlyWithReminder by remember { mutableStateOf(false) }
+    var collapsedSessions by remember { mutableStateOf<Set<Session>>(emptySet()) }
+    var overdueCollapsed by remember { mutableStateOf(false) }
     // Itens 10/11: vistas salvas e modelos.
     var savedViewId by remember { mutableStateOf<String?>(null) }
     var showNewView by remember { mutableStateOf(false) }
@@ -243,6 +255,18 @@ fun TasksScreen(
         !it.done && it.dueDate == today
     }
 
+    // Lote 1: filtros rápidos (Só P1 / Com prazo / Com lembrete) — valem
+    // para as listas da tela; contadores, subtítulo e progresso do dia
+    // continuam globais (são os fatos do dia, não da filtragem).
+    fun passesQuickFilters(task: TaskItem): Boolean {
+        if (onlyP1 && task.priority != 1) return false
+        if (onlyWithDue && task.dueDate == null) return false
+        if (onlyWithReminder && task.reminders.isEmpty()) return false
+        return true
+    }
+    val listedTasks = tasks.filter { passesQuickFilters(it) }
+    val overdueListed = overdueTasks(listedTasks, todayDate)
+
     // Teto do grátis (2026-11-01): vale para captura rápida e modelos.
     // No teto, o paywall abre como convite e o texto digitado FICA —
     // nada se perde nem trava.
@@ -315,6 +339,7 @@ fun TasksScreen(
                 onCyclePriority = {},
                 onDelete = {},
                 onReschedule = {},
+                actionsEnabled = false,
             )
             return
         }
@@ -404,6 +429,60 @@ fun TasksScreen(
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // Lote 1: barra de progresso do dia (só na Hoje, sem
+                // vista salva — é o fato do dia, não da filtragem).
+                if (view == TaskView.HOJE && activeView == null) {
+                    val progress = dayProgress(tasks, todayDate)
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = progress.done.toString() + " de " +
+                                progress.total.toString() + " feitas hoje",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (progress.total > 0) {
+                            Text(
+                                text = ((progress.done * 100) / progress.total)
+                                    .toString() + "%",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(MaterialTheme.constanciaExtra.pageChip)
+                            .testTag("day_progress"),
+                    ) {
+                        if (progress.total > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(
+                                        progress.done.toFloat() /
+                                            progress.total.toFloat(),
+                                    )
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(MaterialTheme.colorScheme.primary),
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(13.dp))
             }
         }
@@ -481,6 +560,35 @@ fun TasksScreen(
                     tag = "view_chip_FEITAS",
                     onClick = { savedViewId = null; view = TaskView.FEITAS },
                     modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        item {
+            // Lote 1: filtros rápidos visíveis — sem abrir a folha.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterOptionChip(
+                    label = "Só P1",
+                    selected = onlyP1,
+                    tag = "filter_p1",
+                    onClick = { onlyP1 = !onlyP1 },
+                )
+                FilterOptionChip(
+                    label = "Com prazo",
+                    selected = onlyWithDue,
+                    tag = "filter_due",
+                    onClick = { onlyWithDue = !onlyWithDue },
+                )
+                FilterOptionChip(
+                    label = "Com lembrete",
+                    selected = onlyWithReminder,
+                    tag = "filter_reminder",
+                    onClick = { onlyWithReminder = !onlyWithReminder },
                 )
             }
         }
@@ -620,7 +728,7 @@ fun TasksScreen(
             }
         } else when (view) {
             TaskView.ENTRADA -> {
-                val list = applySort(entradaTasks(tasks), sortMode, todayDate)
+                val list = applySort(entradaTasks(listedTasks), sortMode, todayDate)
                 item {
                     GroupLabel(
                         label = "Caixa de entrada",
@@ -661,62 +769,85 @@ fun TasksScreen(
             }
 
             TaskView.HOJE -> {
-                val tod = applySort(todayTasks(tasks, todayDate), sortMode, todayDate)
+                val tod = applySort(
+                    todayTasks(listedTasks, todayDate), sortMode, todayDate,
+                )
                 val doneT = doneTodayTasks(tasks, todayDate)
-                val overdueSorted = applySort(overdue, sortMode, todayDate)
-                if (overdue.isNotEmpty()) {
-                    // Faixa própria: quantas são, quais são e a ação
-                    // de empurrar todas para hoje (item 1).
-                    item {
-                        val extra = MaterialTheme.constanciaExtra
+                val overdueSorted = applySort(overdueListed, sortMode, todayDate)
+                // Lote 1: cartão "Próxima" — a tarefa mais urgente, com
+                // Concluir + Adiar sem abrir nada.
+                val next = nextTask(tasks, todayDate)
+                if (next != null) {
+                    item(key = "next-task") {
+                        NextTaskCard(
+                            task = next,
+                            today = todayDate,
+                            onComplete = {
+                                scope.launch {
+                                    val reversal = deps.tasks.setDone(next.id, true)
+                                    onTaskCompleted(reversal)
+                                }
+                            },
+                            onPostpone = {
+                                val target = postponeTarget(next.dueDate, todayDate)
+                                scope.launch {
+                                    deps.tasks.setDueDate(next.id, target.toString())
+                                }
+                            },
+                        )
+                    }
+                }
+                if (overdueListed.isNotEmpty()) {
+                    // Lote 1: "Ficou para trás" recolhível (sem o banho
+                    // vermelho da faixa antiga); o botão "Reagendar"
+                    // empurra todas para hoje (item 1).
+                    item(key = "overdue-head") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 14.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(extra.redSoft)
+                                .background(MaterialTheme.colorScheme.surface)
                                 .border(
                                     1.dp,
-                                    extra.red.copy(alpha = 0.22f),
+                                    MaterialTheme.constanciaExtra.lineSoft,
                                     RoundedCornerShape(16.dp),
                                 )
+                                .testTag("overdue_section_toggle")
+                                .clickable { overdueCollapsed = !overdueCollapsed }
                                 .padding(horizontal = 12.dp, vertical = 11.dp),
-                            verticalAlignment = Alignment.Top,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
                                 Icons.Filled.WarningAmber,
                                 contentDescription = null,
-                                tint = extra.red,
-                                modifier = Modifier
-                                    .padding(top = 1.dp)
-                                    .size(18.dp),
+                                tint = MaterialTheme.constanciaExtra.red,
+                                modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(9.dp))
-                            Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Ficou para trás",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(
+                                        MaterialTheme.constanciaExtra.redSoft,
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                            ) {
                                 Text(
-                                    text = overdue.size.toString() + if (
-                                        overdue.size == 1
-                                    ) {
-                                        " atrasada"
-                                    } else {
-                                        " atrasadas"
-                                    },
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontSize = 13.sp,
+                                    text = overdueListed.size.toString(),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                     ),
-                                    color = extra.red,
-                                )
-                                Text(
-                                    text = overdueSorted.joinToString(" · ") {
-                                        it.title
-                                    },
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = 11.5.sp,
-                                    ),
-                                    color = extra.red.copy(alpha = 0.78f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    color = MaterialTheme.constanciaExtra.red,
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
@@ -726,7 +857,8 @@ fun TasksScreen(
                                     .background(MaterialTheme.colorScheme.surface)
                                     .border(
                                         1.dp,
-                                        extra.red.copy(alpha = 0.25f),
+                                        MaterialTheme.constanciaExtra.red
+                                            .copy(alpha = 0.25f),
                                         RoundedCornerShape(99.dp),
                                     )
                                     .testTag("reschedule_overdue")
@@ -745,17 +877,26 @@ fun TasksScreen(
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                     ),
-                                    color = extra.red,
+                                    color = MaterialTheme.constanciaExtra.red,
                                 )
                             }
+                            Icon(
+                                if (overdueCollapsed) Icons.Filled.ExpandMore
+                                else Icons.Filled.ExpandLess,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                     }
-                    item {
-                        Box(modifier = Modifier.padding(top = 8.dp)) {
-                            RowsCard {
-                                overdueSorted.forEachIndexed { index, task ->
-                                    if (index > 0) RowDivider()
-                                    rowFor(task)
+                    if (!overdueCollapsed) {
+                        item(key = "overdue-rows") {
+                            Box(modifier = Modifier.padding(top = 8.dp)) {
+                                RowsCard {
+                                    overdueSorted.forEachIndexed { index, task ->
+                                        if (index > 0) RowDivider()
+                                        rowFor(task)
+                                    }
                                 }
                             }
                         }
@@ -788,22 +929,44 @@ fun TasksScreen(
                     }
                 } else {
                     groupTasks(tod, groupBy, todayDate).forEach { group ->
+                        // Lote 1: sessões recolhem no toque (só no
+                        // agrupamento por sessão).
+                        val groupSession =
+                            if (groupBy == TaskGroupBy.SESSION) {
+                                group.tasks.firstOrNull()?.session
+                            } else {
+                                null
+                            }
+                        val sessionCollapsed = groupSession != null &&
+                            groupSession in collapsedSessions
                         item(key = "today-head-" + group.title) {
                             if (groupBy == TaskGroupBy.SESSION) {
-                                val session = group.tasks.firstOrNull()?.session
-                                val doneInSession = if (session == null) {
+                                val doneInSession = if (groupSession == null) {
                                     0
                                 } else {
                                     tasks.count {
                                         it.done && it.dueDate == today &&
-                                            it.session == session
+                                            it.session == groupSession
                                     }
                                 }
                                 SessionGroupHeader(
                                     label = group.title,
-                                    session = session,
+                                    session = groupSession,
                                     doneCount = doneInSession,
                                     totalCount = doneInSession + group.tasks.size,
+                                    collapsed = sessionCollapsed,
+                                    onToggle = if (groupSession == null) {
+                                        null
+                                    } else {
+                                        {
+                                            collapsedSessions =
+                                                if (groupSession in collapsedSessions) {
+                                                    collapsedSessions - groupSession
+                                                } else {
+                                                    collapsedSessions + groupSession
+                                                }
+                                        }
+                                    },
                                 )
                             } else {
                                 GroupLabel(
@@ -812,11 +975,13 @@ fun TasksScreen(
                                 )
                             }
                         }
-                        item(key = "today-" + group.title + "-" + group.tasks.size) {
-                            RowsCard {
-                                group.tasks.forEachIndexed { index, task ->
-                                    if (index > 0) RowDivider()
-                                    rowFor(task)
+                        if (!sessionCollapsed) {
+                            item(key = "today-" + group.title + "-" + group.tasks.size) {
+                                RowsCard {
+                                    group.tasks.forEachIndexed { index, task ->
+                                        if (index > 0) RowDivider()
+                                        rowFor(task)
+                                    }
                                 }
                             }
                         }
@@ -917,11 +1082,11 @@ fun TasksScreen(
             }
 
             TaskView.PROXIMOS -> {
-                val groups = upcomingGroups(tasks, todayDate)
+                val groups = upcomingGroups(listedTasks, todayDate)
                 // A2 (auditoria 2026-12-09): o que vence além da janela
                 // de 7 dias ganha o grupo "Depois" — antes sumia das
                 // quatro visões e só aparecia pela busca.
-                val later = laterTasks(tasks, todayDate)
+                val later = laterTasks(listedTasks, todayDate)
                 if (groups.isEmpty() && later.isEmpty()) {
                     item {
                         GroupLabel(label = "Próximos dias", count = 0)
@@ -967,7 +1132,9 @@ fun TasksScreen(
             TaskView.FEITAS -> {
                 // R1.1: feitas vivas + ocorrências órfãs do histórico.
                 val list = applySort(
-                    feitasTasks(tasks, history), sortMode, todayDate,
+                    feitasTasks(tasks, history)
+                        .filter { passesQuickFilters(it) },
+                    sortMode, todayDate,
                 )
                 item {
                     GroupLabel(label = "Feitas", count = list.size)
@@ -1097,6 +1264,113 @@ fun TasksScreen(
     }
 }
 
+/** Lote 1: cartão "Próxima" — a tarefa mais urgente, com Concluir + Adiar. */
+@Composable
+private fun NextTaskCard(
+    task: TaskItem,
+    today: LocalDate,
+    onComplete: () -> Unit,
+    onPostpone: () -> Unit,
+) {
+    val reason = when {
+        task.dueDate != null && task.dueDate < today.toString() -> "ficou para trás"
+        task.dueDate == today.toString() -> "para hoje"
+        else -> dueLabel(task, today) ?: ""
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 14.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF4B1D96),
+                        Color(0xFF38106E),
+                        Color(0xFF1E0740),
+                    ),
+                ),
+            )
+            .testTag("next_task_card")
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Text(
+            text = "Próxima",
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.5.sp,
+            ),
+            color = Color.White.copy(alpha = 0.75f),
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = task.title,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+            ),
+            color = Color.White,
+            modifier = Modifier.testTag("next_task_title"),
+        )
+        val meta = listOfNotNull(
+            reason.takeIf { it.isNotBlank() },
+            task.dueTime,
+            task.project.label,
+        ).joinToString(" · ")
+        if (meta.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = meta,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                color = Color.White.copy(alpha = 0.8f),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(Color.White)
+                    .testTag("next_complete")
+                    .clickable(onClick = onComplete)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = "Concluir",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    color = Color(0xFF4B1D96),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(Color.White.copy(alpha = 0.16f))
+                    .border(
+                        1.dp,
+                        Color.White.copy(alpha = 0.45f),
+                        RoundedCornerShape(99.dp),
+                    )
+                    .testTag("next_postpone")
+                    .clickable(onClick = onPostpone)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = "Adiar p/ amanhã",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    color = Color.White,
+                )
+            }
+        }
+    }
+}
+
 /** Botão circular do cabeçalho (busca / ajustes da lista). */
 @Composable
 private fun HeaderIconButton(
@@ -1184,6 +1458,8 @@ private fun SessionGroupHeader(
     session: Session?,
     doneCount: Int,
     totalCount: Int,
+    collapsed: Boolean = false,
+    onToggle: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val extra = MaterialTheme.constanciaExtra
@@ -1202,6 +1478,17 @@ private fun SessionGroupHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (onToggle != null) {
+                    Modifier
+                        .testTag(
+                            "session_toggle_" + (session?.name ?: "NONE"),
+                        )
+                        .clickable(onClick = onToggle)
+                } else {
+                    Modifier
+                },
+            )
             .padding(start = 2.dp, top = 20.dp, end = 2.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1241,6 +1528,16 @@ private fun SessionGroupHeader(
             ),
             color = scheme.primary,
         )
+        if (onToggle != null) {
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                if (collapsed) Icons.Filled.ExpandMore
+                else Icons.Filled.ExpandLess,
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
