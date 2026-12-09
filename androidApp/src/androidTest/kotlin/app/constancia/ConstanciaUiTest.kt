@@ -171,10 +171,37 @@ class ConstanciaUiTest {
     }
 
     /**
-     * Expande a linha da tarefa tocando à direita do círculo de
-     * concluir (Lote 1: o cartão "Próxima" duplica o título, então o
-     * título não serve de alvo; o círculo tem tag única e o ponto à
-     * direita dele cai no título, longe do botão + flutuante).
+     * Expande a linha de uma tarefa cujo título aparece mais de uma
+     * vez (Lote 1: o cartão "Próxima" duplica o título). Entre os nós
+     * com o título, a linha é o nó clicável mais ALTO (contém título
+     * + chips + botões); o título do cartão é só o texto. O clique é
+     * por semântica (performClick na ação OnClick), sem coordenada —
+     * nada de acertar a barra flutuante. Sem nó clicável na árvore,
+     * cai para a âncora do círculo de concluir.
+     */
+    private fun tapRowNode(title: String) {
+        val nodes = composeRule.onAllNodesWithText(title).fetchSemanticsNodes()
+        if (nodes.isEmpty()) return
+        val rowIdx = nodes.indices
+            .filter {
+                nodes[it].config.contains(
+                    androidx.compose.ui.semantics.SemanticsActions.OnClick,
+                )
+            }
+            .maxByOrNull { nodes[it].boundsInRoot.height }
+        if (rowIdx != null) {
+            runCatching {
+                composeRule.onAllNodesWithText(title)[rowIdx].performClick()
+            }
+            composeRule.waitForIdle()
+            return
+        }
+        tapRowByCheck()
+    }
+
+    /**
+     * Reserva do tapRowNode: toca à direita do círculo de concluir
+     * (tag única; o ponto cai no título, longe do botão +).
      */
     private fun tapRowByCheck() {
         val node = runCatching {
@@ -451,8 +478,8 @@ class ConstanciaUiTest {
         var expandTries = 0
         while (!nodesWithTag("task_detail_sub_input") && expandTries < 4) {
             // Lote 1: o cartão "Próxima" duplica o título — expande
-            // pela âncora do círculo, não pelo título.
-            tapRowByCheck()
+            // pelo nó clicável da linha, não pelo título.
+            tapRowNode("Estudar Kotlin")
             expandTries++
         }
         // O detalhe expandido pode nascer fora da viewport (o cartão
@@ -578,8 +605,8 @@ class ConstanciaUiTest {
         var expandTries = 0
         while (!nodesWithTag("task_detail_sub_input") && expandTries < 4) {
             // Lote 1: o cartão "Próxima" duplica o título — expande
-            // pela âncora do círculo, não pelo título.
-            tapRowByCheck()
+            // pelo nó clicável da linha, não pelo título.
+            tapRowNode("Tarefa auditada")
             expandTries++
         }
         // O detalhe expandido pode nascer fora da viewport (o cartão
