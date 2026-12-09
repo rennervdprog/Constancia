@@ -1792,7 +1792,10 @@ class ConstanciaUiTest {
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Conferir extrato") }
         runCatching { device.pressBack() }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("task_check").performClick()
+        // A bolinha nasce colada na barra flutuante (a linha de listas
+        // do Lote 3 empurrou o conteúdo); o toque no centro seguro
+        // rola até ela ficar acima da barra.
+        tapTagAtCenter("task_check")
         composeRule.onNodeWithTag("view_chips_row")
             .performTouchInput { swipeLeft() }
         composeRule.onNodeWithTag("view_chip_FEITAS").performClick()
