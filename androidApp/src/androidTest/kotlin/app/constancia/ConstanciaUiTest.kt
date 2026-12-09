@@ -2057,6 +2057,66 @@ class ConstanciaUiTest {
         }
         shot("74_lote2_busca_subtarefa")
     }
+
+    // Lote 3 (O1): listas personalizadas — criar a lista, capturar com
+    // #nome, filtrar pela lista (só a tarefa dela) e por outra lista
+    // (a tarefa some). A Próxima é a "Urgente" (P1), então o sumiço
+    // da "Estudar" no filtro Trabalho é prova real, não o cartão.
+    @Test
+    fun roteiro45_listasPersonalizadas() {
+        val today = todayYmd(TimeZone.UTC)
+        val tomorrow = LocalDate.parse(today).plus(DatePeriod(days = 1)).toString()
+        runBlocking {
+            deps.tasks.add(
+                NewTask(
+                    title = "Urgente",
+                    project = TaskProject.ENTRADA,
+                    priority = 1,
+                    dueDate = today,
+                ),
+            )
+            deps.tasks.add(
+                NewTask(
+                    title = "Revisar relatório",
+                    project = TaskProject.TRABALHO,
+                    dueDate = tomorrow,
+                ),
+            )
+        }
+        composeRule.onNodeWithTag("tab_TAREFAS").performClick()
+        // Criar a lista "Faculdade" pela linha de listas.
+        composeRule.onNodeWithTag("list_new").performScrollTo().performClick()
+        composeRule.onNodeWithTag("list_name_field").performTextInput("Faculdade")
+        composeRule.onNodeWithTag("list_create_confirm").performClick()
+        composeRule.waitForIdle()
+        val listId = runBlocking {
+            deps.tasks.taskListsFlow().first()
+                .single { it.name == "Faculdade" }.id
+        }
+        // A criação seleciona a lista; voltar a Todas para isolar o
+        // #faculdade (sem filtro, só o # põe a tarefa na lista).
+        composeRule.onNodeWithTag("list_chip_all").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tasks_quick_input")
+            .performTextInput("Estudar #faculdade")
+        composeRule.onNodeWithTag("tasks_quick_add").performClick()
+        composeRule.waitForIdle()
+        shot("75_lote3_listas")
+        // Filtrar pela Faculdade: "Estudar" está na lista.
+        composeRule.onNodeWithTag("list_chip_l_$listId")
+            .performScrollTo().performClick()
+        awaitText("Estudar", "tasks_list")
+        // Filtrar por Trabalho: "Estudar" não está em lugar nenhum
+        // (a Próxima é a "Urgente", não ela).
+        composeRule.onNodeWithTag("list_chip_p_TRABALHO")
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Estudar").assertDoesNotExist()
+        // Voltar a Todas: "Estudar" volta.
+        composeRule.onNodeWithTag("list_chip_all").performClick()
+        awaitText("Estudar", "tasks_list")
+        shot("76_lote3_lista_faculdade")
+    }
 }
 
 /**
