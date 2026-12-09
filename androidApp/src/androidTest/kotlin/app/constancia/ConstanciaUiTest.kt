@@ -171,21 +171,32 @@ class ConstanciaUiTest {
     }
 
     /**
-     * Toca na ocorrência MAIS BAIXA na tela de um título que aparece
-     * mais de uma vez (Lote 1: o cartão "Próxima" duplica o título da
-     * tarefa — a ordem da árvore não é confiável para dizer qual é a
-     * linha; a geometria é: o cartão fica sempre acima da linha).
-     * O toque é por coordenada na borda ESQUERDA do título: o centro
-     * do título fica na borda do botão + flutuante e o toque caía
-     * nele, navegando para fora da aba. A borda esquerda está longe
-     * do botão e acima da barra.
+     * Toca na ocorrência que é a LINHA de um título que aparece mais
+     * de uma vez (Lote 1: o cartão "Próxima" duplica o título da
+     * tarefa). Prefere o nó com ação OnClick — a linha é clicável, o
+     * cartão não — com clique por semântica, sem coordenada e sem
+     * risco de acertar a barra flutuante. Sem ação na árvore, cai
+     * para o toque por coordenada na borda esquerda do título mais
+     * baixo (longe do botão + flutuante).
      */
     private fun tapLowestTitle(title: String) {
         val nodes = composeRule.onAllNodesWithText(title).fetchSemanticsNodes()
         if (nodes.isEmpty()) return
+        val onClickIdx = nodes.indices.firstOrNull {
+            nodes[it].config.contains(
+                androidx.compose.ui.semantics.SemanticsActions.OnClick,
+            )
+        }
+        if (onClickIdx != null) {
+            runCatching {
+                composeRule.onAllNodesWithText(title)[onClickIdx].performClick()
+            }
+            composeRule.waitForIdle()
+            return
+        }
         val target = nodes.maxByOrNull { it.boundsInRoot.top } ?: return
         val b = target.boundsInRoot
-        if (b.center.y <= 0f || b.center.y > 570f) return
+        if (b.center.y <= 0f) return
         device.click((b.left + 12).toInt(), b.center.y.toInt())
         composeRule.waitForIdle()
     }
@@ -1496,8 +1507,9 @@ class ConstanciaUiTest {
         val active = nm.activeNotifications.mapNotNull {
             it.notification.extras.getString("android.title")
         }
+        val ctxOk = app.constancia.notify.NotificationPlatform.appContext != null
         org.junit.Assert.assertTrue(
-            "ativas após o teste: $active",
+            "appContext=$ctxOk ativas após o teste: $active",
             active.contains("Teste do Constância"),
         )
         var found = false
