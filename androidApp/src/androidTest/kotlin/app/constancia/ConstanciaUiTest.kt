@@ -3,6 +3,7 @@ package app.constancia
 import android.content.Context
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
@@ -1881,6 +1882,92 @@ class ConstanciaUiTest {
             nodesWith("Revisar contrato distante")
         }
         shot("69_proximos_depois")
+    }
+
+    @Test
+    fun roteiro43_proximaProgressoSecoesEFiltros() {
+        // Lote 1 (proposta UX tarefas): cartão "Próxima" com Concluir,
+        // barra de progresso do dia, seção "Ficou para trás" recolhível,
+        // ação Adiar na linha e filtro rápido "Só P1".
+        val todayJ = java.time.LocalDate.now()
+        val yesterday = todayJ.minusDays(1).toString()
+        val tomorrow = todayJ.plusDays(1).toString()
+        runBlocking {
+            deps.tasks.add(
+                app.constancia.model.NewTask(
+                    title = "Ligar cliente atrasado",
+                    dueDate = yesterday,
+                    priority = 1,
+                ),
+            )
+            deps.tasks.add(
+                app.constancia.model.NewTask(
+                    title = "Revisar planilha",
+                    dueDate = yesterday,
+                    priority = 2,
+                ),
+            )
+            deps.tasks.add(
+                app.constancia.model.NewTask(
+                    title = "Ler 10 páginas",
+                    dueDate = todayJ.toString(),
+                    priority = 2,
+                ),
+            )
+            deps.tasks.add(
+                app.constancia.model.NewTask(
+                    title = "Consulta dentista",
+                    dueDate = tomorrow,
+                ),
+            )
+        }
+        composeRule.onNodeWithTag("tab_TAREFAS").performClick()
+        // Próxima = a atrasada P1; progresso 0 de 3 (2 atrasadas + hoje).
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Próxima")
+        }
+        composeRule.onNodeWithTag("next_task_title")
+            .assertTextEquals("Ligar cliente atrasado")
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("0 de 3 feitas hoje")
+        }
+        shot("70_lote1_proxima")
+        // Seção recolhível: esconde e mostra as linhas atrasadas.
+        composeRule.onNodeWithText("Ficou para trás")
+            .performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            !nodesWith("Revisar planilha")
+        }
+        composeRule.onNodeWithText("Ficou para trás")
+            .performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Revisar planilha")
+        }
+        // Filtro rápido: só P1 esconde as P2 da lista.
+        composeRule.onNodeWithTag("filter_p1").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            !nodesWith("Ler 10 páginas")
+        }
+        shot("71_lote1_filtro_p1")
+        composeRule.onNodeWithTag("filter_p1").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Ler 10 páginas")
+        }
+        // Adiar na linha: a 2ª linha atrasada (P2) vai para amanhã.
+        composeRule.onAllNodesWithTag("task_row_postpone")[1]
+            .performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            !nodesWith("Revisar planilha")
+        }
+        // Concluir no cartão: a Próxima vira a tarefa de hoje e o
+        // progresso vira 1 de 2 (feita 1 + hoje 1).
+        composeRule.onNodeWithTag("next_complete")
+            .performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("1 de 2 feitas hoje")
+        }
+        composeRule.onNodeWithTag("next_task_title")
+            .assertTextEquals("Ler 10 páginas")
     }
 }
 
