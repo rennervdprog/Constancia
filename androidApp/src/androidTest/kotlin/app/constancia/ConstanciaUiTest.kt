@@ -48,9 +48,6 @@ import app.constancia.domain.StoreProduct
 import app.constancia.domain.StorePurchase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.plus
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -2067,21 +2064,22 @@ class ConstanciaUiTest {
     // da "Estudar" no filtro Trabalho é prova real, não o cartão.
     @Test
     fun roteiro45_listasPersonalizadas() {
-        val today = todayYmd(TimeZone.UTC)
-        val tomorrow = LocalDate.parse(today).plus(DatePeriod(days = 1)).toString()
+        val todayJ = java.time.LocalDate.now()
+        val today = todayJ.toString()
+        val tomorrow = todayJ.plusDays(1).toString()
         runBlocking {
             deps.tasks.add(
-                NewTask(
+                app.constancia.model.NewTask(
                     title = "Urgente",
-                    project = TaskProject.ENTRADA,
+                    project = app.constancia.model.TaskProject.ENTRADA,
                     priority = 1,
                     dueDate = today,
                 ),
             )
             deps.tasks.add(
-                NewTask(
+                app.constancia.model.NewTask(
                     title = "Revisar relatório",
-                    project = TaskProject.TRABALHO,
+                    project = app.constancia.model.TaskProject.TRABALHO,
                     dueDate = tomorrow,
                 ),
             )
