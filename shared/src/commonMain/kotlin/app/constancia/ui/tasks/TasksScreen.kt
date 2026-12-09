@@ -121,6 +121,9 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
+/** Lote 2: chip de data da captura rápida (DEFAULT = padrão da visão). */
+private enum class QuickDue { DEFAULT, TODAY, TOMORROW, NODATE }
+
 /** "terça" a partir da data (nome do dia sem o "-feira"). */
 private fun weekdayShortPt(date: LocalDate): String =
     WEEKDAYS_ISO_PT[date.isoDayNumberCompat() - 1].substringBefore("-")
@@ -177,6 +180,13 @@ fun TasksScreen(
     var onlyWithReminder by remember { mutableStateOf(false) }
     var collapsedSessions by remember { mutableStateOf<Set<Session>>(emptySet()) }
     var overdueCollapsed by remember { mutableStateOf(false) }
+    // Lote 2 (proposta UX tarefas): chip de data da captura rápida.
+    // DEFAULT segue o padrão da visão (Entrada = sem data, Próximos =
+    // amanhã, resto = hoje); o chip explícito vira o padrão da
+    // captura até trocar de visão. A data digitada no texto manda
+    // sobre o chip; o chip manda sobre o padrão da visão.
+    var quickDue by remember { mutableStateOf(QuickDue.DEFAULT) }
+    LaunchedEffect(view) { quickDue = QuickDue.DEFAULT }
     // Itens 10/11: vistas salvas e modelos.
     var savedViewId by remember { mutableStateOf<String?>(null) }
     var showNewView by remember { mutableStateOf(false) }
@@ -285,10 +295,18 @@ fun TasksScreen(
             return
         }
         quickText = ""
-        val defaultDue = when (view) {
-            TaskView.ENTRADA -> null
-            TaskView.PROXIMOS -> todayDate.plus(DatePeriod(days = 1)).toString()
-            else -> today
+        // Lote 2: o chip de data da captura vira o padrão; a data
+        // digitada no texto (parse.dueDate) manda sobre ele, e o chip
+        // manda sobre o padrão da visão.
+        val defaultDue = when (quickDue) {
+            QuickDue.TODAY -> today
+            QuickDue.TOMORROW -> todayDate.plus(DatePeriod(days = 1)).toString()
+            QuickDue.NODATE -> null
+            QuickDue.DEFAULT -> when (view) {
+                TaskView.ENTRADA -> null
+                TaskView.PROXIMOS -> todayDate.plus(DatePeriod(days = 1)).toString()
+                else -> today
+            }
         }
         scope.launch {
             deps.tasks.add(
@@ -514,6 +532,41 @@ fun TasksScreen(
                     inputTag = "tasks_quick_input",
                     addTag = "tasks_quick_add",
                     placeholder = "Capturar uma tarefa…",
+                )
+            }
+        }
+
+        item {
+            // Lote 2: chips de data da captura rápida. O selecionado
+            // é o que vale para a próxima captura (no DEFAULT, o que
+            // vale é o padrão da visão — Hoje, Amanhã ou Sem data).
+            val chipToday = quickDue == QuickDue.TODAY ||
+                (quickDue == QuickDue.DEFAULT && view != TaskView.ENTRADA && view != TaskView.PROXIMOS)
+            val chipTomorrow = quickDue == QuickDue.TOMORROW ||
+                (quickDue == QuickDue.DEFAULT && view == TaskView.PROXIMOS)
+            val chipNoDate = quickDue == QuickDue.NODATE ||
+                (quickDue == QuickDue.DEFAULT && view == TaskView.ENTRADA)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterOptionChip(
+                    label = "Hoje",
+                    selected = chipToday,
+                    tag = "quick_chip_today",
+                    onClick = { quickDue = QuickDue.TODAY },
+                )
+                FilterOptionChip(
+                    label = "Amanhã",
+                    selected = chipTomorrow,
+                    tag = "quick_chip_tomorrow",
+                    onClick = { quickDue = QuickDue.TOMORROW },
+                )
+                FilterOptionChip(
+                    label = "Sem data",
+                    selected = chipNoDate,
+                    tag = "quick_chip_nodate",
+                    onClick = { quickDue = QuickDue.NODATE },
                 )
             }
         }
