@@ -41,6 +41,8 @@ data class QuickAddParse(
     val dueTime: String? = null, // "HH:mm"
     val priority: Int? = null,
     val project: TaskProject? = null,
+    /** O1 (Lote 3): id da lista personalizada (#Nome) ou null. */
+    val listId: String? = null,
     val repeat: RepeatRule? = null,
     // R3.3 (Fase C): "!30m" vira lembrete; "por 30min" vira duração.
     val reminderMinutes: Int? = null,
@@ -110,6 +112,8 @@ private data class Candidate(
     val time: String? = null,
     val priority: Int? = null,
     val project: TaskProject? = null,
+    /** O1 (Lote 3): id da lista personalizada ou null. */
+    val listId: String? = null,
     val repeat: RepeatRule? = null,
     val reminderMinutes: Int? = null,
     val durationMinutes: Int? = null,
@@ -144,6 +148,8 @@ fun parseQuickAdd(
     text: String,
     today: LocalDate,
     ignored: Set<String> = emptySet(),
+    /** O1 (Lote 3): listas personalizadas para o `#Nome`. */
+    customLists: List<app.constancia.model.TaskList> = emptyList(),
 ): QuickAddParse {
     val norm = normalizePt(maskBacktickSpans(text))
     val candidates = mutableListOf<Candidate>()
@@ -371,12 +377,29 @@ fun parseQuickAdd(
     val projectByNorm = TaskProject.entries.associateBy {
         normalizePt(it.label)
     }
+    // O1 (Lote 3): nome da lista sem espaços (ex.: "Prova final" casa
+    // com #provafinal). O projeto fixo ganha do nome personalizado em
+    // colisão — é o comportamento que já existia antes das listas.
+    val listByNorm = customLists.associateBy {
+        normalizePt(it.name).replace(" ", "")
+    }
     for (m in Regex("""#([a-z0-9_]+)""").findAll(norm)) {
-        val project = projectByNorm[m.groupValues[1]] ?: continue
+        val token = m.groupValues[1]
+        val project = projectByNorm[token]
+        if (project != null) {
+            add(
+                Candidate(
+                    m.range.first, m.range.last + 1, QuickSpanKind.PROJECT,
+                    label = "#" + project.label, project = project,
+                ),
+            )
+            continue
+        }
+        val list = listByNorm[token] ?: continue
         add(
             Candidate(
                 m.range.first, m.range.last + 1, QuickSpanKind.PROJECT,
-                label = "#" + project.label, project = project,
+                label = "#" + list.name, listId = list.id,
             ),
         )
     }
@@ -482,6 +505,9 @@ fun parseQuickAdd(
         project = accepted.firstOrNull {
             it.kind == QuickSpanKind.PROJECT
         }?.project,
+        listId = accepted.firstOrNull {
+            it.kind == QuickSpanKind.PROJECT
+        }?.listId,
         repeat = refinedRepeat,
         reminderMinutes = accepted.firstOrNull {
             it.kind == QuickSpanKind.REMINDER
