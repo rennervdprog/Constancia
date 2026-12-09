@@ -217,6 +217,23 @@ class ConstanciaUiTest {
     }
 
     /**
+     * A linha está expandida quando o nó clicável dela fica alto
+     * (Lote 1: o detalhe é alto e nasce abaixo da dobra, então o
+     * sinal não pode ser um elemento do detalhe — o `task_input`
+     * do detalhe nunca aparecia na árvore mesmo com a linha aberta;
+     * a altura da linha é o sinal direto: 76 recolhida, ~300 aberta).
+     */
+    private fun isRowExpanded(title: String): Boolean {
+        val nodes = composeRule.onAllNodesWithText(title).fetchSemanticsNodes()
+        val row = nodes.filter {
+            it.config.contains(
+                androidx.compose.ui.semantics.SemanticsActions.OnClick,
+            )
+        }.maxByOrNull { it.boundsInRoot.height }
+        return (row?.boundsInRoot?.height ?: 0f) > 120f
+    }
+
+    /**
      * Reserva do tapRowNode: toca à direita do círculo de concluir
      * (tag única; o ponto cai no título, longe do botão +).
      */
@@ -493,13 +510,13 @@ class ConstanciaUiTest {
         // (sempre presente quando aberto); o chip de prioridade pode
         // nascer fora da viewport e não serve como sinal.
         var expandTries = 0
-        while (!nodesWithTag("task_detail_sub_input") && expandTries < 4) {
+        while (!isRowExpanded("Estudar Kotlin") && expandTries < 4) {
             // Lote 1: o cartão "Próxima" duplica o título — expande
             // pelo nó clicável da linha, não pelo título.
             tapRowNode("Estudar Kotlin")
             expandTries++
         }
-        if (!nodesWithTag("task_detail_sub_input")) {
+        if (!isRowExpanded("Estudar Kotlin")) {
             org.junit.Assert.fail(dumpTitleNodes("Estudar Kotlin"))
         }
         // O detalhe expandido pode nascer fora da viewport (o cartão
@@ -623,13 +640,13 @@ class ConstanciaUiTest {
         runCatching { device.pressBack() }
         composeRule.waitForIdle()
         var expandTries = 0
-        while (!nodesWithTag("task_detail_sub_input") && expandTries < 4) {
+        while (!isRowExpanded("Tarefa auditada") && expandTries < 4) {
             // Lote 1: o cartão "Próxima" duplica o título — expande
             // pelo nó clicável da linha, não pelo título.
             tapRowNode("Tarefa auditada")
             expandTries++
         }
-        if (!nodesWithTag("task_detail_sub_input")) {
+        if (!isRowExpanded("Tarefa auditada")) {
             org.junit.Assert.fail(dumpTitleNodes("Tarefa auditada"))
         }
         // O detalhe expandido pode nascer fora da viewport (o cartão
