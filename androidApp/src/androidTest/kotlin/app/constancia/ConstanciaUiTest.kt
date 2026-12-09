@@ -48,6 +48,9 @@ import app.constancia.domain.StoreProduct
 import app.constancia.domain.StorePurchase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
