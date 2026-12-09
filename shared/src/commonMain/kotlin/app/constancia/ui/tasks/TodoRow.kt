@@ -152,9 +152,6 @@ fun TodoRow(
         Row(
             modifier = Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
-                // Lote 1: tag única da linha clicável (o título se
-                // duplica no cartão "Próxima"; o teste expande por aqui).
-                .testTag("task_row_expand")
                 .clickable(onClick = onToggleExpand),
             verticalAlignment = Alignment.Top,
         ) {
