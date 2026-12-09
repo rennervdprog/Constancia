@@ -76,11 +76,22 @@ CREATE TABLE task_item(
   repeat_spec TEXT NOT NULL DEFAULT '', -- regra estruturada codificada (domain/RepeatRule)
   note TEXT NOT NULL DEFAULT '',
   habit_id TEXT REFERENCES habit(id) ON DELETE SET NULL,
+  list_id TEXT, -- id da lista personalizada ou null = projeto fixo
   created_at TEXT NOT NULL,
   sort_order INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX task_date ON task_item(date);
 CREATE INDEX task_due_date ON task_item(due_date);
+CREATE INDEX task_list_id ON task_item(list_id);
+
+-- Listas personalizadas de tarefas (O1, Lote 3): criadas pelo usuário.
+CREATE TABLE task_list(
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  color_hex INTEGER NOT NULL DEFAULT 0xFF7A6B90,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT ''
+);
 
 -- Vistas salvas das tarefas: combinações nomeadas com cor (projeto +
 -- prioridade + período + agrupamento), sem linguagem de query.
@@ -345,8 +356,8 @@ SELECT * FROM task_item WHERE id = ?;
 insertTask:
 INSERT INTO task_item(id, title, due_time, done, date, project, priority, due_date,
   session, repeat_rule, deadline_date, duration_minutes, completed_at,
-  reminder_minutes_before, repeat_spec, note, habit_id, created_at, sort_order)
-VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+  reminder_minutes_before, repeat_spec, note, habit_id, list_id, created_at, sort_order)
+VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 setTaskDone:
 UPDATE task_item SET done = ?, completed_at = ? WHERE id = ?;
@@ -363,8 +374,23 @@ UPDATE task_item SET due_date = ?, date = ? WHERE id = ?;
 updateTaskFull:
 UPDATE task_item SET title = ?, note = ?, project = ?, priority = ?,
   due_date = ?, date = ?, session = ?, due_time = ?, repeat_rule = ?,
-  repeat_spec = ?, deadline_date = ?, duration_minutes = ?, habit_id = ?
+  repeat_spec = ?, deadline_date = ?, duration_minutes = ?, habit_id = ?,
+  list_id = ?
 WHERE id = ?;
+
+-- Listas personalizadas (O1, Lote 3).
+selectTaskLists:
+SELECT * FROM task_list ORDER BY sort_order ASC, name ASC;
+
+insertTaskList:
+INSERT INTO task_list(id, name, color_hex, sort_order, created_at)
+VALUES(?, ?, ?, ?, ?);
+
+deleteTaskList:
+DELETE FROM task_list WHERE id = ?;
+
+setTaskList:
+UPDATE task_item SET list_id = ? WHERE id = ?;
 
 -- Sincronia do vínculo tarefa<->hábito: concluir o hábito marca as tarefas
 -- vinculadas com prazo em (hoje, ontem) — e desmarcar desmarca junto.
