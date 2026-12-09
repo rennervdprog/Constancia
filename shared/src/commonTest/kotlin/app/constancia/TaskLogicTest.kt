@@ -342,6 +342,26 @@ class TaskLogicTest {
         assertFalse(taskMatchesQuery(t, "   "))
     }
 
+    @Test
+    fun taskMatchesQueryFindsSubtaskAndProject() {
+        // A3 (Lote 2): a busca acha pelo título da subtarefa e pelo
+        // rótulo do projeto, não só título e anotação.
+        val t = task(
+            id = "x",
+            title = "Revisar relatório",
+            project = TaskProject.TRABALHO,
+            subtasks = listOf(
+                Subtask("s1", "x", "Comprar tinta", false, 0),
+            ),
+        )
+        assertTrue(taskMatchesQuery(t, "tinta"))
+        assertTrue(taskMatchesQuery(t, "TINTA"))
+        assertTrue(taskMatchesQuery(t, "trabalho"))
+        assertTrue(taskMatchesQuery(t, "TRABALHO"))
+        assertFalse(taskMatchesQuery(t, "casa"))
+        assertFalse(taskMatchesQuery(t, "pincel"))
+    }
+
     // "Passou do horário" (2026-11-02): a régua que marca hábito/tarefa
     // de hoje como atrasado na exibição.
 
