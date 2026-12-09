@@ -18,6 +18,7 @@ import app.constancia.model.SavedView
 import app.constancia.model.Session
 import app.constancia.model.Subtask
 import app.constancia.model.TaskItem
+import app.constancia.model.TaskList
 import app.constancia.model.TaskOccurrence
 import app.constancia.model.TaskProject
 import app.constancia.model.TaskTemplate
@@ -179,6 +180,15 @@ interface TaskRepository {
     fun savedViewsFlow(): Flow<List<SavedView>>
     suspend fun addSavedView(view: SavedView): String
     suspend fun deleteSavedView(id: String)
+
+    /** O1 (Lote 3): listas personalizadas de tarefas. */
+    fun taskListsFlow(): Flow<List<TaskList>>
+    /** Cria uma lista com o nome dado (cor da paleta, em rodízio). */
+    suspend fun addTaskList(name: String): String
+    /** Apaga a lista; as tarefas dela voltam ao projeto fixo (list_id null). */
+    suspend fun deleteTaskList(id: String)
+    /** Atribui a tarefa a uma lista (null = volta ao projeto fixo). */
+    suspend fun setTaskList(taskId: String, listId: String?)
 
     /** Item 11: modelos de lista de tarefas. */
     fun templatesFlow(): Flow<List<TaskTemplate>>
