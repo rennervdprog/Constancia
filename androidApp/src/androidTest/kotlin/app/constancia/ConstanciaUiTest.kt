@@ -557,7 +557,10 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("task_sub_add").performClick()
         composeRule.onNodeWithTag("task_save").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Tarefa auditada") }
-        runCatching { device.pressBack() }
+        // Sem pressBack aqui: depois do salvar o formulário a folha
+        // já fechou e o teclado já sumiu — o back fecharia a
+        // Activity e a árvore de Compose sumiria (foi o que quebrou
+        // a primeira versão deste teste).
         composeRule.waitForIdle()
         // O progresso da subtarefa aparece na linha recolhida.
         awaitText("0/1 subtarefas", "tasks_list")
