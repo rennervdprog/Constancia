@@ -69,6 +69,8 @@ fun QuickAddField(
     addTag: String,
     placeholder: String,
     modifier: Modifier = Modifier,
+    /** O1 (Lote 3): listas personalizadas para o `#Nome` do parser. */
+    customLists: List<app.constancia.model.TaskList> = emptyList(),
 ) {
     val scheme = MaterialTheme.colorScheme
     val extra = MaterialTheme.constanciaExtra
@@ -84,7 +86,7 @@ fun QuickAddField(
     }
 
     val parse = remember(fieldValue.text, ignored) {
-        parseQuickAdd(fieldValue.text, today, ignored)
+        parseQuickAdd(fieldValue.text, today, ignored, customLists)
     }
     val annotated = remember(parse, fieldValue.text) {
         buildAnnotatedString {
