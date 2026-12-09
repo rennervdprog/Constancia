@@ -432,7 +432,9 @@ class ConstanciaUiTest {
         var expandTries = 0
         while (!nodesWith("Prioridade: Média") && expandTries < 4) {
             runCatching {
-                composeRule.onNodeWithText("Estudar Kotlin").performClick()
+                // Lote 1: o cartão "Próxima" duplica o título — a
+                // 2ª ocorrência é a linha da lista.
+                composeRule.onAllNodesWithText("Estudar Kotlin")[1].performClick()
             }
             composeRule.waitForIdle()
             expandTries++
@@ -558,7 +560,9 @@ class ConstanciaUiTest {
         var expandTries = 0
         while (!nodesWith("Prioridade: Média") && expandTries < 4) {
             runCatching {
-                composeRule.onNodeWithText("Tarefa auditada").performClick()
+                // Lote 1: o cartão "Próxima" duplica o título — a
+                // 2ª ocorrência é a linha da lista.
+                composeRule.onAllNodesWithText("Tarefa auditada")[1].performClick()
             }
             composeRule.waitForIdle()
             expandTries++
@@ -1950,14 +1954,26 @@ class ConstanciaUiTest {
         }
         shot("71_lote1_filtro_p1")
         composeRule.onNodeWithTag("filter_p1").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
-            nodesWith("Ler 10 páginas")
-        }
-        // Adiar na linha: a 2ª linha atrasada (P2) vai para amanhã.
+        // Sem filtro, a tarefa de hoje volta — mas pode estar fora da
+        // viewport (a lista cresceu); rola até ela.
+        awaitText("Ler 10 páginas", "tasks_list")
+        // Adiar na linha: traz a 2ª linha atrasada (P2) para a tela e
+        // adia — ela vai para amanhã.
+        awaitText("Revisar planilha", "tasks_list")
         composeRule.onAllNodesWithTag("task_row_postpone")[1]
             .performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 8000) {
             !nodesWith("Revisar planilha")
+        }
+        // Volta ao topo: o cartão sai da viewport depois das rolagens
+        // e a LazyColumn descarta o item.
+        repeat(3) {
+            composeRule.onNodeWithTag("tasks_list")
+                .performTouchInput { swipeDown() }
+            composeRule.waitForIdle()
+        }
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("next_complete")
         }
         // Concluir no cartão: a Próxima vira a tarefa de hoje e o
         // progresso vira 1 de 2 (feita 1 + hoje 1).
