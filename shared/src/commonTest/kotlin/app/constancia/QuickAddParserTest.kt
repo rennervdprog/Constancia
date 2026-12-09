@@ -284,4 +284,34 @@ class QuickAddParserTest {
         assertEquals(Session.NOITE, parse.session)
         assertEquals("Reunião", parse.title)
     }
+
+    // O1 (Lote 3): #Nome casa com a lista personalizada (e o nome com
+    // espaço casa sem espaço: #provafinal = "Prova final").
+    @Test
+    fun customListHash() {
+        val lists = listOf(
+            app.constancia.model.TaskList("l1", "Faculdade", 0xFF2563EB),
+            app.constancia.model.TaskList("l2", "Prova final", 0xFF0B7A55),
+        )
+        val parse = parseQuickAdd("Estudar #faculdade", today, customLists = lists)
+        assertEquals("Estudar", parse.title)
+        assertEquals("l1", parse.listId)
+        assertNull(parse.project)
+
+        val multi = parseQuickAdd("Revisar #provafinal", today, customLists = lists)
+        assertEquals("Revisar", multi.title)
+        assertEquals("l2", multi.listId)
+    }
+
+    // O1 (Lote 3): em colisão, o projeto fixo ganha da lista com o
+    // mesmo nome — é o comportamento que já existia antes das listas.
+    @Test
+    fun fixedProjectWinsOverCustomList() {
+        val lists = listOf(
+            app.constancia.model.TaskList("l1", "Casa", 0xFF2563EB),
+        )
+        val parse = parseQuickAdd("Limpar #casa", today, customLists = lists)
+        assertEquals(TaskProject.CASA, parse.project)
+        assertNull(parse.listId)
+    }
 }
