@@ -437,7 +437,10 @@ class ConstanciaUiTest {
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Estudar Kotlin") }
         composeRule.waitForIdle()
         shot("05_tarefas_hoje")
-        // Conclui pela bolinha da linha.
+        // Conclui pela bolinha da linha. A linha nasce colada na barra
+        // flutuante (a linha de listas do Lote 3 empurrou o conteúdo);
+        // rolar a lista para cima antes, senão o toque cai na barra.
+        swipeList("tasks_list")
         composeRule.onAllNodesWithTag("task_check")[0].performClick()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Feitas hoje") }
         shot("05_tarefa_concluida")
@@ -1958,14 +1961,15 @@ class ConstanciaUiTest {
             nodesWith("0 de 3 feitas hoje")
         }
         shot("70_lote1_proxima")
-        // Seção recolhível: esconde e mostra as linhas atrasadas.
-        composeRule.onNodeWithText("Ficou para trás")
-            .performScrollTo().performClick()
+        // Seção recolhível: esconde e mostra as linhas atrasadas. O
+        // cabeçalho nasce colado na barra flutuante (a linha de listas
+        // do Lote 3 empurrou o conteúdo); o toque no centro seguro
+        // (tapTextAtCenter) rola até ele ficar acima da barra.
+        tapTextAtCenter("Ficou para trás")
         composeRule.waitUntil(timeoutMillis = 8000) {
             !nodesWith("Revisar planilha")
         }
-        composeRule.onNodeWithText("Ficou para trás")
-            .performScrollTo().performClick()
+        tapTextAtCenter("Ficou para trás")
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Revisar planilha")
         }
