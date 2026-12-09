@@ -26,6 +26,7 @@ import app.constancia.model.SavedView
 import app.constancia.model.Session
 import app.constancia.model.Subtask
 import app.constancia.model.TaskItem
+import app.constancia.model.TaskList
 import app.constancia.model.TaskOccurrence
 import app.constancia.model.TaskReminder
 import app.constancia.model.TaskViewOptions
@@ -192,6 +193,7 @@ class TaskRepositoryImpl(
             task.repeatSpec,
             task.note,
             task.habitId,
+            task.listId,
             now,
             0, // sort_order
         )
@@ -259,6 +261,7 @@ class TaskRepositoryImpl(
                 task.deadlineDate,
                 task.durationMinutes?.toLong(),
                 task.habitId,
+                task.listId,
                 id,
             )
             // Subtarefas: apaga as removidas e regrava a lista final
@@ -610,6 +613,52 @@ class TaskRepositoryImpl(
     override suspend fun deleteSavedView(id: String): Unit =
         withContext(Dispatchers.Default) {
             queries.deleteSavedView(id)
+        }
+
+    // -- O1 (Lote 3): listas personalizadas de tarefas ----------------
+    override fun taskListsFlow(): Flow<List<TaskList>> =
+        queries.selectTaskLists().asFlow().mapToList(Dispatchers.Default)
+            .map { rows ->
+                rows.map {
+                    TaskList(
+                        id = it.id,
+                        name = it.name,
+                        colorHex = it.color_hex,
+                        sortOrder = it.sort_order.toInt(),
+                    )
+                }
+            }
+
+    override suspend fun addTaskList(name: String): String =
+        withContext(Dispatchers.Default) {
+            val id = newId()
+            val count = queries.selectTaskLists().executeAsList().size
+            // Cor em rodízio pela paleta da marca/projetos.
+            val palette = listOf(
+                0xFF2563EB, 0xFF0B7A55, 0xFFDB2777, 0xFF4B1D96, 0xFF0E7490,
+            )
+            queries.insertTaskList(
+                id,
+                name.trim(),
+                palette[count % palette.size],
+                count.toLong(),
+                Clock.System.now().toString(),
+            )
+            id
+        }
+
+    override suspend fun deleteTaskList(id: String): Unit =
+        withContext(Dispatchers.Default) {
+            // As tarefas da lista voltam ao projeto fixo antes de apagar.
+            queries.selectAllTasks().executeAsList()
+                .filter { it.list_id == id }
+                .forEach { queries.setTaskList(null, it.id) }
+            queries.deleteTaskList(id)
+        }
+
+    override suspend fun setTaskList(taskId: String, listId: String?): Unit =
+        withContext(Dispatchers.Default) {
+            queries.setTaskList(listId, taskId)
         }
 
     override fun templatesFlow(): Flow<List<TaskTemplate>> =
