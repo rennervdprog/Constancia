@@ -2020,9 +2020,11 @@ class ConstanciaUiTest {
             )
         }
         composeRule.onNodeWithTag("tab_TAREFAS").performClick()
-        // Chip "Amanhã": a captura vai para amanhã.
+        // Chip "Amanhã": a captura vai para amanhã. O título NÃO pode
+        // ter palavra de data ("amanhã" seria reconhecida pelo parser
+        // e viraria a data, com o título cortado para "Ligar").
         composeRule.onNodeWithTag("quick_chip_tomorrow").performClick()
-        composeRule.onNodeWithTag("tasks_quick_input").performTextInput("Ligar amanhã")
+        composeRule.onNodeWithTag("tasks_quick_input").performTextInput("Ligar para o banco")
         composeRule.onNodeWithTag("tasks_quick_add").performClick()
         // Sem pressBack: o teclado pode já ter fechado e o back
         // fecharia a Activity (mesma armadilha do teste de subtarefa
@@ -2030,7 +2032,7 @@ class ConstanciaUiTest {
         composeRule.waitForIdle()
         shot("73_lote2_chips")
         composeRule.onNodeWithTag("view_chip_PROXIMOS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ligar amanhã") }
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ligar para o banco") }
         // Chip "Sem data": a captura fica sem data (vai para a Entrada).
         composeRule.onNodeWithTag("view_chip_HOJE").performClick()
         composeRule.onNodeWithTag("quick_chip_nodate").performClick()
