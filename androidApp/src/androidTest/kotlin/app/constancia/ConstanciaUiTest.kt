@@ -2024,7 +2024,9 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("quick_chip_tomorrow").performClick()
         composeRule.onNodeWithTag("tasks_quick_input").performTextInput("Ligar amanhã")
         composeRule.onNodeWithTag("tasks_quick_add").performClick()
-        runCatching { device.pressBack() }
+        // Sem pressBack: o teclado pode já ter fechado e o back
+        // fecharia a Activity (mesma armadilha do teste de subtarefa
+        // do Lote 1). O teclado aberto não atrapalha os cliques.
         composeRule.waitForIdle()
         shot("73_lote2_chips")
         composeRule.onNodeWithTag("view_chip_PROXIMOS").performClick()
@@ -2034,7 +2036,6 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("quick_chip_nodate").performClick()
         composeRule.onNodeWithTag("tasks_quick_input").performTextInput("Ideia solta")
         composeRule.onNodeWithTag("tasks_quick_add").performClick()
-        runCatching { device.pressBack() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("view_chip_ENTRADA").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ideia solta") }
