@@ -3,6 +3,7 @@ package app.constancia.ui.tasks
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +50,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -194,6 +197,14 @@ fun TasksScreen(
     val savedViews by deps.tasks.savedViewsFlow().collectAsState(initial = emptyList())
     val templates by deps.tasks.templatesFlow().collectAsState(initial = emptyList())
     val activeView = savedViews.firstOrNull { it.id == savedViewId }
+    // O1 (Lote 3): listas personalizadas. A chave do filtro ativo é
+    // null = Todas, "p:<PROJETO>" = projeto fixo, "l:<id>" = lista
+    // personalizada. O filtro afunila a visão atual (Hoje, Próximos,
+    // Entrada, Feitas ou vista salva) — não substitui a visão.
+    val taskLists by deps.tasks.taskListsFlow().collectAsState(initial = emptyList())
+    var activeListKey by remember { mutableStateOf<String?>(null) }
+    var showNewList by remember { mutableStateOf(false) }
+    var newListName by remember { mutableStateOf("") }
 
     // Fase B (R1.1): histórico de ocorrências concluídas das séries —
     // completa a visão Feitas e o contador dela.
@@ -275,7 +286,25 @@ fun TasksScreen(
         if (onlyWithReminder && task.reminders.isEmpty()) return false
         return true
     }
-    val listedTasks = tasks.filter { passesQuickFilters(it) }
+    // O1 (Lote 3): a lista da tarefa é a personalizada (listId) ou o
+    // projeto fixo. A tarefa só passa se estiver na lista filtrada.
+    fun passesListFilter(task: TaskItem): Boolean {
+        val key = activeListKey ?: return true
+        return if (key.startsWith("l:")) {
+            task.listId == key.removePrefix("l:")
+        } else {
+            task.listId == null && task.project.name == key.removePrefix("p:")
+        }
+    }
+    // Contagem de tarefas abertas por lista (para a linha de listas).
+    fun listOpenCount(key: String): Int = tasks.count { task ->
+        !task.done && if (key.startsWith("l:")) {
+            task.listId == key.removePrefix("l:")
+        } else {
+            task.listId == null && task.project.name == key.removePrefix("p:")
+        }
+    }
+    val listedTasks = tasks.filter { passesQuickFilters(it) && passesListFilter(it) }
     val overdueListed = overdueTasks(listedTasks, todayDate)
 
     // Teto do grátis (2026-11-01): vale para captura rápida e modelos.
@@ -308,11 +337,23 @@ fun TasksScreen(
                 else -> today
             }
         }
+        // O1 (Lote 3): a lista da captura vem do #Nome digitado; sem
+        // ele, vale a lista filtrada na tela (se houver) — capturar com
+        // a "Faculdade" selecionada cria a tarefa na Faculdade.
+        val defaultListKey = parse.listId?.let { "l:$it" }
+            ?: parse.project?.let { "p:${it.name}" }
+            ?: activeListKey
+        val newListId = defaultListKey?.takeIf { it.startsWith("l:") }
+            ?.removePrefix("l:")
+        val newProject = defaultListKey?.takeIf { it.startsWith("p:") }
+            ?.removePrefix("p:")?.let { runCatching { TaskProject.valueOf(it) }.getOrNull() }
+            ?: TaskProject.ENTRADA
         scope.launch {
             deps.tasks.add(
                 app.constancia.model.NewTask(
                     title = title,
-                    project = parse.project ?: TaskProject.ENTRADA,
+                    project = newProject,
+                    listId = newListId,
                     priority = parse.priority ?: 2,
                     // Sessão (T1/T5, auditoria de tarefas): o
                     // horário reconhecido manda; sem horário, a
@@ -532,6 +573,7 @@ fun TasksScreen(
                     inputTag = "tasks_quick_input",
                     addTag = "tasks_quick_add",
                     placeholder = "Capturar uma tarefa…",
+                    customLists = taskLists,
                 )
             }
         }
@@ -567,6 +609,54 @@ fun TasksScreen(
                     selected = chipNoDate,
                     tag = "quick_chip_nodate",
                     onClick = { quickDue = QuickDue.NODATE },
+                )
+            }
+        }
+
+        item {
+            // O1 (Lote 3): linha de listas — Todas, os projetos fixos,
+            // as listas personalizadas e "+ Nova lista". Tocar filtra a
+            // visão atual; a contagem é de tarefas abertas na lista.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp)
+                    .horizontalScroll(rememberScrollState())
+                    .testTag("lists_row"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val openTotal = tasks.count { !it.done }
+                FilterOptionChip(
+                    label = if (openTotal > 0) "Todas $openTotal" else "Todas",
+                    selected = activeListKey == null,
+                    tag = "list_chip_all",
+                    onClick = { activeListKey = null },
+                )
+                TaskProject.entries.forEach { p ->
+                    val key = "p:${p.name}"
+                    val count = listOpenCount(key)
+                    FilterOptionChip(
+                        label = if (count > 0) "${p.label} $count" else p.label,
+                        selected = activeListKey == key,
+                        tag = "list_chip_p_${p.name}",
+                        onClick = { activeListKey = key },
+                    )
+                }
+                taskLists.forEach { list ->
+                    val key = "l:${list.id}"
+                    val count = listOpenCount(key)
+                    FilterOptionChip(
+                        label = if (count > 0) "${list.name} $count" else list.name,
+                        selected = activeListKey == key,
+                        tag = "list_chip_l_${list.id}",
+                        onClick = { activeListKey = key },
+                    )
+                }
+                FilterOptionChip(
+                    label = "+ Nova lista",
+                    selected = false,
+                    tag = "list_new",
+                    onClick = { showNewList = true; newListName = "" },
                 )
             }
         }
@@ -1266,6 +1356,46 @@ fun TasksScreen(
                 scope.launch { deps.tasks.addSavedView(saved) }
                 savedViewId = saved.id
                 showNewView = false
+            },
+        )
+    }
+    // O1 (Lote 3): criar lista personalizada. O nome vira o #Nome da
+    // captura rápida (sem espaços: "Prova final" = #provafinal).
+    if (showNewList) {
+        AlertDialog(
+            onDismissRequest = { showNewList = false },
+            title = { Text("Nova lista") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = newListName,
+                        onValueChange = { if (it.length <= 40) newListName = it },
+                        placeholder = { Text("Ex.: Faculdade") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("list_name_field"),
+                    )
+                    Text(
+                        text = "Na captura rápida, use #${newListName.trim().ifBlank { "nome" }} para mandar a tarefa para cá.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newListName.isNotBlank(),
+                    onClick = {
+                        scope.launch {
+                            val id = deps.tasks.addTaskList(newListName.trim())
+                            activeListKey = "l:$id"
+                        }
+                        showNewList = false
+                    },
+                    modifier = Modifier.testTag("list_create_confirm"),
+                ) { Text("Criar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewList = false }) { Text("Cancelar") }
             },
         )
     }
