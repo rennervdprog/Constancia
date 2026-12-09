@@ -171,32 +171,16 @@ class ConstanciaUiTest {
     }
 
     /**
-     * Expande a linha de uma tarefa cujo título aparece mais de uma
-     * vez (Lote 1: o cartão "Próxima" duplica o título). Tenta o
-     * clique por semântica no nó clicável mais alto (a linha; o
-     * título do cartão é só texto) e, se o detalhe não abrir, cai
-     * para o toque por coordenada na âncora do círculo de concluir.
-     * O performClick pode falhar quando a linha está no fundo da
-     * tela (nó não totalmente exibido) — por isso o segundo caminho.
+     * Expande a linha clicável pela tag única da linha (Lote 1: o
+     * título se duplica no cartão "Próxima", então título e
+     * coordenada não servem de alvo; a tag é da própria Row com o
+     * onToggleExpand). O clique é por semântica, sem coordenada.
      */
     private fun tapRowNode(title: String) {
-        val nodes = composeRule.onAllNodesWithText(title).fetchSemanticsNodes()
-        if (nodes.isEmpty()) return
-        val rowIdx = nodes.indices
-            .filter {
-                nodes[it].config.contains(
-                    androidx.compose.ui.semantics.SemanticsActions.OnClick,
-                )
-            }
-            .maxByOrNull { nodes[it].boundsInRoot.height }
-        if (rowIdx != null) {
-            runCatching {
-                composeRule.onAllNodesWithText(title)[rowIdx].performClick()
-            }
-            composeRule.waitForIdle()
-            if (nodesWithTag("task_detail_sub_input")) return
+        runCatching {
+            composeRule.onNodeWithTag("task_row_expand").performClick()
         }
-        tapRowByCheck()
+        composeRule.waitForIdle()
     }
 
     /**
@@ -231,20 +215,6 @@ class ConstanciaUiTest {
             )
         }.maxByOrNull { it.boundsInRoot.height }
         return (row?.boundsInRoot?.height ?: 0f) > 120f
-    }
-
-    /**
-     * Reserva do tapRowNode: toca à direita do círculo de concluir
-     * (tag única; o ponto cai no título, longe do botão +).
-     */
-    private fun tapRowByCheck() {
-        val node = runCatching {
-            composeRule.onAllNodesWithTag("task_check")[0].fetchSemanticsNode()
-        }.getOrNull() ?: return
-        val c = node.boundsInRoot.center
-        if (c.y <= 0f) return
-        device.click((c.x + 70).toInt(), c.y.toInt())
-        composeRule.waitForIdle()
     }
 
     /**
