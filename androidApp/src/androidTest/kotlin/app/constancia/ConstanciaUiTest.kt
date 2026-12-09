@@ -1847,6 +1847,41 @@ class ConstanciaUiTest {
         org.junit.Assert.assertFalse(nodesWithTag("habit_name_field"))
         composeRule.onNodeWithTag("mais_list").assertIsDisplayed()
     }
+
+    @Test
+    fun roteiro42_proximosDepoisETituloLongoNaCaptura() {
+        // A1+A2 (auditoria 2026-12-09): tarefa com prazo além de 7 dias
+        // aparece em Próximos no grupo "Depois"; a captura rápida aceita
+        // título de 111 caracteres (o teto era 80, o formulário aceita 200).
+        val todayJ = java.time.LocalDate.now()
+        val farDate = todayJ.plusDays(10).toString()
+        runBlocking {
+            deps.tasks.add(
+                app.constancia.model.NewTask(
+                    title = "Revisar contrato distante",
+                    dueDate = farDate,
+                ),
+            )
+        }
+        composeRule.onNodeWithTag("tab_TAREFAS").performClick()
+        // A1 primeiro: o campo de captura está no topo da aba, visível.
+        val longTitle = "Ligar para o cliente sobre a renovacao do contrato de manutencao e confirmar a visita tecnica da proxima semana"
+        composeRule.onNodeWithTag("tasks_quick_input").performTextInput(longTitle)
+        composeRule.onNodeWithTag("tasks_quick_add").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith(longTitle)
+        }
+        shot("68_captura_titulo_longo")
+        // A2: Próximos mostra o grupo "Depois" com a tarefa distante.
+        composeRule.onNodeWithTag("view_chip_PROXIMOS").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Depois")
+        }
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Revisar contrato distante")
+        }
+        shot("69_proximos_depois")
+    }
 }
 
 /**
