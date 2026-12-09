@@ -122,6 +122,11 @@ fun NewTaskSheet(
     var project by remember {
         mutableStateOf(existing?.project ?: TaskProject.ENTRADA)
     }
+    // O1 (Lote 3): lista personalizada da tarefa (null = projeto fixo).
+    // Escolher uma lista fixa o projeto em Entrada (a lista é a
+    // identidade); escolher um projeto fixo limpa a lista.
+    val taskLists by deps.tasks.taskListsFlow().collectAsState(initial = emptyList())
+    var listId by remember { mutableStateOf(existing?.listId) }
     var priority by remember { mutableStateOf(existing?.priority ?: 2) } // 1 alta, 2 média, 3 baixa
     var customDue by remember {
         mutableStateOf(
@@ -354,8 +359,23 @@ fun NewTaskSheet(
                         rowProjects.forEach { p ->
                             ProjectChip(
                                 project = p,
-                                selected = project == p,
-                                onClick = { project = p },
+                                selected = listId == null && project == p,
+                                onClick = { project = p; listId = null },
+                            )
+                        }
+                    }
+                }
+                // O1 (Lote 3): listas personalizadas, na mesma fileira.
+                if (taskLists.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        taskLists.forEach { list ->
+                            CustomListChip(
+                                list = list,
+                                selected = listId == list.id,
+                                onClick = {
+                                    listId = list.id
+                                    project = TaskProject.ENTRADA
+                                },
                             )
                         }
                     }
@@ -936,6 +956,7 @@ fun NewTaskSheet(
                         title = title,
                         note = note.trim(),
                         project = project,
+                        listId = listId,
                         priority = priority,
                         dueDate = dueDate,
                         session = finalSession,
@@ -1016,6 +1037,43 @@ private fun ProjectChip(
         Spacer(Modifier.width(6.dp))
         Text(
             text = project.label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) scheme.primary else scheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** O1 (Lote 3): chip de lista personalizada (mesmo desenho do projeto). */
+@Composable
+private fun CustomListChip(
+    list: app.constancia.model.TaskList,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) scheme.primaryContainer else scheme.surface)
+            .border(
+                androidx.compose.foundation.BorderStroke(
+                    1.5.dp,
+                    if (selected) scheme.primary else scheme.outline,
+                ),
+                RoundedCornerShape(999.dp),
+            )
+            .testTag("form_list_${list.id}")
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier.size(8.dp)
+                .background(Color(list.colorHex), CircleShape),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = list.name,
             style = MaterialTheme.typography.labelLarge,
             color = if (selected) scheme.primary else scheme.onSurfaceVariant,
         )
