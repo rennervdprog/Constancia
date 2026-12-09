@@ -2003,6 +2003,57 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("next_task_title")
             .assertTextEquals("Ler 10 páginas")
     }
+
+    @Test
+    fun roteiro44_chipsDeDataEBuscaPorSubtarefaEProjeto() {
+        // Lote 2: chips Hoje/Amanhã/Sem data na captura rápida + busca
+        // achando subtarefa (A3) e rótulo do projeto.
+        val todayJ = java.time.LocalDate.now()
+        runBlocking {
+            deps.tasks.add(
+                app.constancia.model.NewTask(
+                    title = "Revisar relatório",
+                    project = app.constancia.model.TaskProject.TRABALHO,
+                    dueDate = todayJ.toString(),
+                    subtaskTitles = listOf("Comprar tinta"),
+                ),
+            )
+        }
+        composeRule.onNodeWithTag("tab_TAREFAS").performClick()
+        // Chip "Amanhã": a captura vai para amanhã.
+        composeRule.onNodeWithTag("quick_chip_tomorrow").performClick()
+        composeRule.onNodeWithTag("tasks_quick_input").performTextInput("Ligar amanhã")
+        composeRule.onNodeWithTag("tasks_quick_add").performClick()
+        runCatching { device.pressBack() }
+        composeRule.waitForIdle()
+        shot("73_lote2_chips")
+        composeRule.onNodeWithTag("view_chip_PROXIMOS").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ligar amanhã") }
+        // Chip "Sem data": a captura fica sem data (vai para a Entrada).
+        composeRule.onNodeWithTag("view_chip_HOJE").performClick()
+        composeRule.onNodeWithTag("quick_chip_nodate").performClick()
+        composeRule.onNodeWithTag("tasks_quick_input").performTextInput("Ideia solta")
+        composeRule.onNodeWithTag("tasks_quick_add").performClick()
+        runCatching { device.pressBack() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("view_chip_ENTRADA").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ideia solta") }
+        // A3: a busca acha pelo título da subtarefa e pelo projeto.
+        composeRule.onNodeWithTag("tasks_search_btn").performClick()
+        composeRule.onNodeWithTag("task_search_field").performScrollTo()
+            .performTextInput("tinta")
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Resultados da busca")
+        }
+        composeRule.onNodeWithText("Revisar relatório")
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("task_search_field")
+            .performTextReplacement("trabalho")
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Revisar relatório")
+        }
+        shot("74_lote2_busca_subtarefa")
+    }
 }
 
 /**
