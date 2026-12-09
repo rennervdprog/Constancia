@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Repeat
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -110,6 +112,8 @@ fun TodoRow(
     // adicionar subtarefa pelo detalhe (antes não existiam).
     onEdit: () -> Unit = {},
     onAddSubtask: (String) -> Unit = {},
+    // Lote 1: linhas de histórico (somente leitura) não mostram ações.
+    actionsEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     var newSubText by remember { mutableStateOf("") }
@@ -422,6 +426,49 @@ fun TodoRow(
                             color = scheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            // Lote 1: ação no próprio cartão — Adiar/Hoje/Amanhã +
+            // excluir sem abrir o detalhe (o detalhe mantém as
+            // mesmas ações; aqui é o atalho da triagem).
+            if (actionsEnabled) {
+                Spacer(Modifier.width(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(top = 1.dp),
+                ) {
+                    if (!task.done && task.dueDate == null) {
+                        TagAction(
+                            text = "Hoje",
+                            tag = "task_row_today",
+                            onClick = onMoveToday,
+                        )
+                        TagAction(
+                            text = "Amanhã",
+                            tag = "task_row_tomorrow",
+                            onClick = onPostpone,
+                        )
+                    } else if (!task.done) {
+                        TagAction(
+                            text = "Adiar",
+                            tag = "task_row_postpone",
+                            onClick = onPostpone,
+                        )
+                    }
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier
+                            .size(30.dp)
+                            .testTag("task_row_delete"),
+                    ) {
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = "Excluir tarefa",
+                            tint = extra.ink3,
+                            modifier = Modifier.size(17.dp),
                         )
                     }
                 }
@@ -802,11 +849,13 @@ private fun TagAction(
     text: String,
     onClick: () -> Unit,
     danger: Boolean = false,
+    tag: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val extra = MaterialTheme.constanciaExtra
     Box(
         modifier = Modifier
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .clip(RoundedCornerShape(99.dp))
             .background(scheme.surfaceVariant)
             .border(1.dp, scheme.outline, RoundedCornerShape(99.dp))
