@@ -14,6 +14,7 @@ import app.constancia.domain.projectPendingCount
 import app.constancia.domain.projectTasks
 import app.constancia.domain.resolveQuickSession
 import app.constancia.domain.habitMomentPast
+import app.constancia.domain.laterTasks
 import app.constancia.domain.minutesOfTimeText
 import app.constancia.domain.sessionEndHour
 import app.constancia.domain.sessionForTimeText
@@ -76,13 +77,13 @@ class TaskLogicTest {
             task("h2", dueDate = "2026-10-19"), // atrasada conta em Hoje
             task("p1", dueDate = "2026-10-21"),
             task("p2", dueDate = "2026-10-26"), // +6 dias: ainda Próximos
-            task("p3", dueDate = "2026-10-27"), // +7 dias: fora de Próximos
+            task("p3", dueDate = "2026-10-27"), // +7 dias: Próximos (grupo Depois, A2)
             task("f1", dueDate = "2026-10-18", done = true),
         )
         val counts = taskCounts(tasks, today)
         assertEquals(1, counts.entrada)
         assertEquals(2, counts.hoje)
-        assertEquals(2, counts.proximos)
+        assertEquals(3, counts.proximos)
         assertEquals(2, counts.feitas)
     }
 
@@ -131,6 +132,19 @@ class TaskLogicTest {
         assertEquals(listOf("t2"), groups[1].second.map { it.id })
         assertEquals("Amanhã · 21 de out", upcomingGroupTitle(groups[0].first, today))
         assertEquals("Sexta · 23 de out", upcomingGroupTitle(groups[1].first, today))
+    }
+
+    @Test
+    fun laterTasksOnlyBeyondSixDays() {
+        val tasks = listOf(
+            task("n1", dueDate = "2026-10-26"), // +6 dias: ainda Próximos
+            task("n2", dueDate = "2026-10-27"), // +7 dias: Depois
+            task("n3", dueDate = "2026-10-30"), // +10 dias: Depois
+            task("n4", dueDate = "2026-10-27", done = true), // feita não entra
+            task("n5", dueDate = "2026-10-20"), // hoje não entra
+            task("n6", dueDate = null), // sem data não entra
+        )
+        assertEquals(listOf("n2", "n3"), laterTasks(tasks, today).map { it.id })
     }
 
     @Test
