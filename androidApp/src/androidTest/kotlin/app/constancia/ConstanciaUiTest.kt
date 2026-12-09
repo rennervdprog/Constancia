@@ -172,12 +172,12 @@ class ConstanciaUiTest {
 
     /**
      * Expande a linha de uma tarefa cujo título aparece mais de uma
-     * vez (Lote 1: o cartão "Próxima" duplica o título). Entre os nós
-     * com o título, a linha é o nó clicável mais ALTO (contém título
-     * + chips + botões); o título do cartão é só o texto. O clique é
-     * por semântica (performClick na ação OnClick), sem coordenada —
-     * nada de acertar a barra flutuante. Sem nó clicável na árvore,
-     * cai para a âncora do círculo de concluir.
+     * vez (Lote 1: o cartão "Próxima" duplica o título). Tenta o
+     * clique por semântica no nó clicável mais alto (a linha; o
+     * título do cartão é só texto) e, se o detalhe não abrir, cai
+     * para o toque por coordenada na âncora do círculo de concluir.
+     * O performClick pode falhar quando a linha está no fundo da
+     * tela (nó não totalmente exibido) — por isso o segundo caminho.
      */
     private fun tapRowNode(title: String) {
         val nodes = composeRule.onAllNodesWithText(title).fetchSemanticsNodes()
@@ -194,9 +194,26 @@ class ConstanciaUiTest {
                 composeRule.onAllNodesWithText(title)[rowIdx].performClick()
             }
             composeRule.waitForIdle()
-            return
+            if (nodesWithTag("task_detail_sub_input")) return
         }
         tapRowByCheck()
+    }
+
+    /**
+     * Diagnóstico (Lote 1): despeja os nós de um título para
+     * entender por que a expansão não aconteceu.
+     */
+    private fun dumpTitleNodes(title: String): String {
+        val nodes = composeRule.onAllNodesWithText(title).fetchSemanticsNodes()
+        val dump = nodes.mapIndexed { i, n ->
+            "[$i] onClick=${n.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick)} " +
+                "h=${n.boundsInRoot.height.toInt()} top=${n.boundsInRoot.top.toInt()}"
+        }.joinToString("; ")
+        val checks = composeRule.onAllNodesWithTag("task_check").fetchSemanticsNodes()
+        val checksDump = checks.mapIndexed { i, n ->
+            "[$i] y=${n.boundsInRoot.center.y.toInt()}"
+        }.joinToString("; ")
+        return "título '$title': $dump; checks=${checks.size} $checksDump"
     }
 
     /**
@@ -482,6 +499,9 @@ class ConstanciaUiTest {
             tapRowNode("Estudar Kotlin")
             expandTries++
         }
+        if (!nodesWithTag("task_detail_sub_input")) {
+            org.junit.Assert.fail(dumpTitleNodes("Estudar Kotlin"))
+        }
         // O detalhe expandido pode nascer fora da viewport (o cartão
         // empurrou a lista); rola até o chip de prioridade aparecer.
         awaitText("Prioridade: Média", "tasks_list")
@@ -608,6 +628,9 @@ class ConstanciaUiTest {
             // pelo nó clicável da linha, não pelo título.
             tapRowNode("Tarefa auditada")
             expandTries++
+        }
+        if (!nodesWithTag("task_detail_sub_input")) {
+            org.junit.Assert.fail(dumpTitleNodes("Tarefa auditada"))
         }
         // O detalhe expandido pode nascer fora da viewport (o cartão
         // empurrou a lista); rola até o chip de prioridade aparecer.
