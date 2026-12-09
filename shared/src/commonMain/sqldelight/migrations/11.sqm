@@ -1,0 +1,14 @@
+-- Migração 11 -> 12: listas personalizadas de tarefas (O1, Lote 3).
+-- Tabela de listas criadas pelo usuário + vínculo opcional da tarefa
+-- (null = a lista da tarefa é o projeto fixo: entrada/pessoal/
+-- trabalho/casa/saúde). Nada do que existe muda de lista: as tarefas
+-- antigas nascem com list_id null, ou seja, no projeto de sempre.
+CREATE TABLE task_list(
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  color_hex INTEGER NOT NULL DEFAULT 0xFF7A6B90,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT ''
+);
+ALTER TABLE task_item ADD COLUMN list_id TEXT;
+CREATE INDEX task_list_id ON task_item(list_id);
