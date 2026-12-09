@@ -87,6 +87,7 @@ import app.constancia.domain.feitasTasks
 import app.constancia.domain.groupByOf
 import app.constancia.domain.groupByValue
 import app.constancia.domain.groupTasks
+import app.constancia.domain.laterTasks
 import app.constancia.domain.overdueTasks
 import app.constancia.domain.repeatLabel
 import app.constancia.domain.savedViewTasks
@@ -424,7 +425,10 @@ fun TasksScreen(
             ) {
                 QuickAddField(
                     text = quickText,
-                    onTextChange = { if (it.length <= 80) quickText = it },
+                    // A1 (auditoria 2026-12-09): mesmo teto do formulário
+                    // (T4, 200) — o teto de 80 cortava títulos reais em
+                    // silêncio na captura rápida.
+                    onTextChange = { if (it.length <= 200) quickText = it },
                     onAdd = { quickAddParsed(it) },
                     today = todayDate,
                     inputTag = "tasks_quick_input",
@@ -914,7 +918,11 @@ fun TasksScreen(
 
             TaskView.PROXIMOS -> {
                 val groups = upcomingGroups(tasks, todayDate)
-                if (groups.isEmpty()) {
+                // A2 (auditoria 2026-12-09): o que vence além da janela
+                // de 7 dias ganha o grupo "Depois" — antes sumia das
+                // quatro visões e só aparecia pela busca.
+                val later = laterTasks(tasks, todayDate)
+                if (groups.isEmpty() && later.isEmpty()) {
                     item {
                         GroupLabel(label = "Próximos dias", count = 0)
                     }
@@ -932,6 +940,20 @@ fun TasksScreen(
                         item(key = "prox-" + day.toString()) {
                             RowsCard {
                                 applySort(dayTasks, sortMode, todayDate)
+                                    .forEachIndexed { index, task ->
+                                        if (index > 0) RowDivider()
+                                        rowFor(task)
+                                    }
+                            }
+                        }
+                    }
+                    if (later.isNotEmpty()) {
+                        item(key = "prox-head-depois") {
+                            GroupLabel(label = "Depois", count = later.size)
+                        }
+                        item(key = "prox-depois") {
+                            RowsCard {
+                                applySort(later, sortMode, todayDate)
                                     .forEachIndexed { index, task ->
                                         if (index > 0) RowDivider()
                                         rowFor(task)
