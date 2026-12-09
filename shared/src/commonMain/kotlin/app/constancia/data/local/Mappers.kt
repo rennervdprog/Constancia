@@ -123,6 +123,7 @@ internal fun TaskItemRow.toModel(
     note = note,
     habitId = habit_id,
     subtasks = subtasks,
+    listId = list_id,
     deadlineDate = deadline_date,
     durationMinutes = duration_minutes?.toInt(),
     completedAt = completed_at,
