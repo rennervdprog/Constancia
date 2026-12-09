@@ -314,14 +314,17 @@ fun resolveQuickSession(
     sessionForTimeText(dueTime) ?: daypart ?: sessionForHour(nowHour)
 
 /**
- * O2 (busca de tarefas): título ou anotação contém o texto da
- * busca, sem distinção de caixa nem de acentos.
+ * O2 (busca de tarefas) + A3 (Lote 2, 2026-12-09): título, anotação,
+ * título de qualquer subtarefa ou rótulo do projeto contém o texto
+ * da busca, sem distinção de caixa nem de acentos.
  */
 fun taskMatchesQuery(task: TaskItem, query: String): Boolean {
     val q = normalizePt(query.trim())
     if (q.isEmpty()) return false
     return normalizePt(task.title).contains(q) ||
-        normalizePt(task.note).contains(q)
+        normalizePt(task.note).contains(q) ||
+        task.subtasks.any { normalizePt(it.title).contains(q) } ||
+        normalizePt(task.project.label).contains(q)
 }
 
 /** Título de um grupo da visão Próximos: "Amanhã · 21 de out" / "Quinta · 22 de out". */
