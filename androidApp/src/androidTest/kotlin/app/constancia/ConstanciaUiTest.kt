@@ -429,8 +429,12 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("tab_TAREFAS").performClick()
         composeRule.onNodeWithTag("tasks_quick_input").performTextInput("Estudar Kotlin")
         composeRule.onNodeWithTag("tasks_quick_add").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Estudar Kotlin") }
+        // Fecha o teclado ANTES de procurar o título: com a linha de
+        // listas (Lote 3) o cartão "Próxima" cai abaixo da dobra com o
+        // teclado aberto e o título não é composto.
         runCatching { device.pressBack() } // fecha o teclado virtual
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Estudar Kotlin") }
         composeRule.waitForIdle()
         shot("05_tarefas_hoje")
         // Conclui pela bolinha da linha.
@@ -2094,9 +2098,12 @@ class ConstanciaUiTest {
             deps.tasks.taskListsFlow().first()
                 .single { it.name == "Faculdade" }.id
         }
+        // A criação seleciona a lista (num launch); esperar assentar
+        // antes de voltar a Todas, senão a seleção desfaz o clique.
+        composeRule.waitForIdle()
         // A criação seleciona a lista; voltar a Todas para isolar o
         // #faculdade (sem filtro, só o # põe a tarefa na lista).
-        composeRule.onNodeWithTag("list_chip_all").performClick()
+        composeRule.onNodeWithTag("list_chip_all").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("tasks_quick_input")
             .performTextInput("Estudar #faculdade")
@@ -2113,8 +2120,10 @@ class ConstanciaUiTest {
             .performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Estudar").assertDoesNotExist()
-        // Voltar a Todas: "Estudar" volta.
-        composeRule.onNodeWithTag("list_chip_all").performClick()
+        // Voltar a Todas: "Estudar" volta. A linha de listas pode estar
+        // rolada para a direita (o chip Trabalho fica no fim), então
+        // rolar até o "Todas" antes de tocar.
+        composeRule.onNodeWithTag("list_chip_all").performScrollTo().performClick()
         awaitText("Estudar", "tasks_list")
         shot("76_lote3_lista_faculdade")
     }
