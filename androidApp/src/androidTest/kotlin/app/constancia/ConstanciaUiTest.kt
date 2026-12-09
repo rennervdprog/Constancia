@@ -175,14 +175,16 @@ class ConstanciaUiTest {
      * mais de uma vez (Lote 1: o cartão "Próxima" duplica o título da
      * tarefa — a ordem da árvore não é confiável para dizer qual é a
      * linha; a geometria é: o cartão fica sempre acima da linha).
+     * O toque é por coordenada no centro do título: atinge o clique
+     * da linha mesmo que o nó de texto não carregue a ação.
      */
     private fun tapLowestTitle(title: String) {
         val nodes = composeRule.onAllNodesWithText(title).fetchSemanticsNodes()
         if (nodes.isEmpty()) return
-        val idx = nodes.indices.maxByOrNull { nodes[it].boundsInRoot.top } ?: 0
-        runCatching {
-            composeRule.onAllNodesWithText(title)[idx].performClick()
-        }
+        val target = nodes.maxByOrNull { it.boundsInRoot.top } ?: return
+        val c = target.boundsInRoot.center
+        if (c.x <= 0f || c.y <= 0f) return
+        device.click(c.x.toInt(), c.y.toInt())
         composeRule.waitForIdle()
     }
 
@@ -1487,14 +1489,22 @@ class ConstanciaUiTest {
         }
         org.junit.Assert.assertTrue(tapTestButton())
         shot("56a_cartao_notificacoes")
+        // O clique disparou? O botão marca testSent e mostra o aviso —
+        // se o aviso não aparece, o toque não chegou no botão.
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            composeRule.onAllNodesWithText("Teste enviado", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         // Diagnóstico (Lote 1): se a notificação nem foi postada, a
         // busca na bandeja falha por outro motivo — prova o post aqui,
         // antes de culpar a bandeja.
-        val testActive = nm.activeNotifications.any {
-            it.notification.extras.getString("android.title") ==
-                "Teste do Constância"
+        val active = nm.activeNotifications.mapNotNull {
+            it.notification.extras.getString("android.title")
         }
-        org.junit.Assert.assertTrue(testActive)
+        org.junit.Assert.assertTrue(
+            "ativas após o teste: $active",
+            active.contains("Teste do Constância"),
+        )
         var found = false
         var attempt = 0
         while (!found && attempt < 2) {
