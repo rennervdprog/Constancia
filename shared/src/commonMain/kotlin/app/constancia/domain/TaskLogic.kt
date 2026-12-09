@@ -76,15 +76,16 @@ fun subtaskProgress(subtasks: List<Subtask>): SubProgress? =
 /** Contadores dos chips de visão (sempre sobre TODAS as tarefas). */
 fun taskCounts(tasks: List<TaskItem>, today: LocalDate): TaskCounts {
     val todayYmd = today.toYmd()
-    val upcomingEnd = today.plus(DatePeriod(days = 6))
     return TaskCounts(
         entrada = tasks.count { it.project == TaskProject.ENTRADA && !it.done },
         hoje = tasks.count {
             !it.done && it.dueDate != null && it.dueDate <= todayYmd
         },
+        // A2 (auditoria 2026-12-09): o contador de Próximos cobre TODO
+        // o futuro pendente, não só 7 dias — a visão agora mostra o
+        // grupo "Depois" com o que vence além da janela.
         proximos = tasks.count {
-            !it.done && it.dueDate != null &&
-                it.dueDate > todayYmd && it.dueDate.toLocalDate() <= upcomingEnd
+            !it.done && it.dueDate != null && it.dueDate > todayYmd
         },
         feitas = tasks.count { it.done },
     )
@@ -139,6 +140,18 @@ fun upcomingGroups(
         if (list.isNotEmpty()) groups.add(day to list)
     }
     return groups
+}
+
+/** A2 (auditoria 2026-12-09): tarefas com prazo além da janela dos
+ *  Próximos (+6 dias) — o grupo "Depois" da visão. */
+fun laterTasks(
+    tasks: List<TaskItem>,
+    today: LocalDate,
+): List<TaskItem> {
+    val limit = today.plus(DatePeriod(days = 6)).toYmd()
+    return sortByPrio(
+        tasks.filter { !it.done && it.dueDate != null && it.dueDate > limit },
+    )
 }
 
 /** Tarefas do fluxo do dia (Hoje): prazo hoje ou atrasadas, para misturar com os hábitos. */
