@@ -154,6 +154,32 @@ fun laterTasks(
     )
 }
 
+/**
+ * Lote 1 (proposta UX tarefas, aprovada 2026-12-09): a tarefa mais
+ * urgente — primeiro a atrasada (por prioridade), depois a de hoje,
+ * depois a próxima (inclui o "Depois" do A2).
+ */
+fun nextTask(
+    tasks: List<TaskItem>,
+    today: LocalDate,
+): TaskItem? {
+    sortByPrio(overdueTasks(tasks, today)).firstOrNull()?.let { return it }
+    sortByPrio(todayTasks(tasks, today)).firstOrNull()?.let { return it }
+    upcomingGroups(tasks, today).firstOrNull()?.second?.firstOrNull()
+        ?.let { return it }
+    return laterTasks(tasks, today).firstOrNull()
+}
+
+/** Progresso do dia: feitas hoje sobre (feitas hoje + atrasadas + hoje). */
+data class DayProgress(val done: Int, val total: Int)
+
+fun dayProgress(tasks: List<TaskItem>, today: LocalDate): DayProgress {
+    val done = doneTodayTasks(tasks, today).size
+    val total = done + overdueTasks(tasks, today).size +
+        todayTasks(tasks, today).size
+    return DayProgress(done, total)
+}
+
 /** Tarefas do fluxo do dia (Hoje): prazo hoje ou atrasadas, para misturar com os hábitos. */
 fun dayFlowTasks(tasks: List<TaskItem>, today: LocalDate): List<TaskItem> {
     val todayYmd = today.toYmd()
