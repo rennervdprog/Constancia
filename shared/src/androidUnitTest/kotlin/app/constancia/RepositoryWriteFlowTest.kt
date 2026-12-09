@@ -1015,7 +1015,7 @@ class RepositoryWriteFlowTest {
             0,
         )
 
-        assertEquals(11L, ConstanciaDb.Schema.version)
+        assertEquals(12L, ConstanciaDb.Schema.version)
         ConstanciaDb.Schema.migrate(driver, 7, 8)
 
         val q = ConstanciaDb(driver).constanciaDbQueries
@@ -1066,7 +1066,7 @@ class RepositoryWriteFlowTest {
             0,
         )
 
-        assertEquals(11L, ConstanciaDb.Schema.version)
+        assertEquals(12L, ConstanciaDb.Schema.version)
         ConstanciaDb.Schema.migrate(driver, 8, 9)
 
         val q = ConstanciaDb(driver).constanciaDbQueries
@@ -1144,7 +1144,7 @@ class RepositoryWriteFlowTest {
             0,
         )
 
-        assertEquals(11L, ConstanciaDb.Schema.version)
+        assertEquals(12L, ConstanciaDb.Schema.version)
         ConstanciaDb.Schema.migrate(driver, 10, 11)
 
         val q = ConstanciaDb(driver).constanciaDbQueries
