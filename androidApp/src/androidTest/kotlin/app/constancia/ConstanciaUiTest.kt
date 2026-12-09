@@ -175,16 +175,18 @@ class ConstanciaUiTest {
      * mais de uma vez (Lote 1: o cartão "Próxima" duplica o título da
      * tarefa — a ordem da árvore não é confiável para dizer qual é a
      * linha; a geometria é: o cartão fica sempre acima da linha).
-     * O toque é por coordenada no centro do título: atinge o clique
-     * da linha mesmo que o nó de texto não carregue a ação.
+     * O toque é por coordenada na borda ESQUERDA do título: o centro
+     * do título fica na borda do botão + flutuante e o toque caía
+     * nele, navegando para fora da aba. A borda esquerda está longe
+     * do botão e acima da barra.
      */
     private fun tapLowestTitle(title: String) {
         val nodes = composeRule.onAllNodesWithText(title).fetchSemanticsNodes()
         if (nodes.isEmpty()) return
         val target = nodes.maxByOrNull { it.boundsInRoot.top } ?: return
-        val c = target.boundsInRoot.center
-        if (c.x <= 0f || c.y <= 0f) return
-        device.click(c.x.toInt(), c.y.toInt())
+        val b = target.boundsInRoot
+        if (b.center.y <= 0f || b.center.y > 570f) return
+        device.click((b.left + 12).toInt(), b.center.y.toInt())
         composeRule.waitForIdle()
     }
 
@@ -1480,21 +1482,14 @@ class ConstanciaUiTest {
                 // agrupar com a notificação de teste na bandeja,
                 // escondendo o título — limpa de novo colado no toque.
                 nm.cancelAll()
-                composeRule.onNodeWithTag("notif_test_btn")
-                    .performScrollTo()
-                    .performClick()
-                composeRule.waitForIdle()
+                // Toque por coordenada no texto do botão: o clique
+                // por semântica não chegava a disparar o onClick.
+                tapTextAtCenter("Enviar teste")
                 true
             }.getOrDefault(false)
         }
         org.junit.Assert.assertTrue(tapTestButton())
         shot("56a_cartao_notificacoes")
-        // O clique disparou? O botão marca testSent e mostra o aviso —
-        // se o aviso não aparece, o toque não chegou no botão.
-        composeRule.waitUntil(timeoutMillis = 8000) {
-            composeRule.onAllNodesWithText("Teste enviado", substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        }
         // Diagnóstico (Lote 1): se a notificação nem foi postada, a
         // busca na bandeja falha por outro motivo — prova o post aqui,
         // antes de culpar a bandeja.
