@@ -3,6 +3,7 @@ package app.constancia
 import app.constancia.domain.cyclePriority
 import app.constancia.domain.dayFlowTasks
 import app.constancia.domain.postponeTarget
+import app.constancia.domain.dayProgress
 import app.constancia.domain.doneTasks
 import app.constancia.domain.doneTodayTasks
 import app.constancia.domain.dueDateLabel
@@ -15,6 +16,7 @@ import app.constancia.domain.projectTasks
 import app.constancia.domain.resolveQuickSession
 import app.constancia.domain.habitMomentPast
 import app.constancia.domain.laterTasks
+import app.constancia.domain.nextTask
 import app.constancia.domain.minutesOfTimeText
 import app.constancia.domain.sessionEndHour
 import app.constancia.domain.sessionForTimeText
@@ -145,6 +147,39 @@ class TaskLogicTest {
             task("n6", dueDate = null), // sem data não entra
         )
         assertEquals(listOf("n2", "n3"), laterTasks(tasks, today).map { it.id })
+    }
+
+    // Lote 1: a Próxima é a atrasada primeiro, depois a de hoje,
+    // depois a próxima — e some quando não há pendente datada.
+    @Test
+    fun nextTaskPrefersOverdueThenTodayThenUpcoming() {
+        val overdue = task("o1", dueDate = "2026-10-19", priority = 2)
+        val todayP1 = task("t1", dueDate = "2026-10-20", priority = 1)
+        val tomorrow = task("f1", dueDate = "2026-10-21")
+        assertEquals("o1", nextTask(listOf(overdue, todayP1, tomorrow), today)?.id)
+        assertEquals("t1", nextTask(listOf(todayP1, tomorrow), today)?.id)
+        assertEquals("f1", nextTask(listOf(tomorrow), today)?.id)
+        assertNull(nextTask(listOf(task("d1", dueDate = null)), today))
+        assertNull(nextTask(emptyList(), today))
+    }
+
+    // Lote 1: progresso do dia = feitas hoje sobre (feitas hoje +
+    // atrasadas + hoje). "Feitas hoje" inclui prazo de ontem (é a
+    // definição existente); feita de amanhã ou sem data não conta.
+    @Test
+    fun dayProgressCountsDoneTodayOverdueAndToday() {
+        val tasks = listOf(
+            task("d1", dueDate = "2026-10-20", done = true),
+            task("d2", dueDate = "2026-10-19", done = true),
+            task("o1", dueDate = "2026-10-19"),
+            task("t1", dueDate = "2026-10-20"),
+            task("t2", dueDate = "2026-10-20"),
+            task("f1", dueDate = "2026-10-21"),
+            task("n1", dueDate = null),
+        )
+        val progress = dayProgress(tasks, today)
+        assertEquals(2, progress.done)
+        assertEquals(5, progress.total)
     }
 
     @Test
