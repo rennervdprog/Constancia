@@ -142,6 +142,14 @@ enum class TaskProject(val label: String, val colorHex: Long) {
     SAUDE("Saúde", 0xFFDB2777),
 }
 
+/** Lista personalizada de tarefas (O1, Lote 3): criada pelo usuário. */
+data class TaskList(
+    val id: String,
+    val name: String,
+    val colorHex: Long,
+    val sortOrder: Int = 0,
+)
+
 /** Prioridades: 1 = alta (P1), 2 = média (P2), 3 = baixa (P3). */
 data class Subtask(
     val id: String,
@@ -165,6 +173,8 @@ data class TaskItem(
     val note: String = "",
     val habitId: String? = null, // tarefa vinculada a um hábito
     val subtasks: List<Subtask> = emptyList(),
+    /** O1 (Lote 3): id da lista personalizada ou null = projeto fixo. */
+    val listId: String? = null,
     // Recursos avançados de tarefas (schema v4):
     val deadlineDate: String? = null, // yyyy-MM-dd: prazo final, distinto da data agendada
     val durationMinutes: Int? = null, // duração estimada em minutos
@@ -187,6 +197,8 @@ data class NewTask(
     val repeatRule: String = "",
     val habitId: String? = null,
     val subtaskTitles: List<String> = emptyList(),
+    /** O1 (Lote 3): id da lista personalizada ou null = projeto fixo. */
+    val listId: String? = null,
     // Recursos avançados de tarefas (schema v4):
     val deadlineDate: String? = null,
     val durationMinutes: Int? = null,
