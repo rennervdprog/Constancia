@@ -1431,4 +1431,24 @@ class RepositoryWriteFlowTest {
         // Apagar a lista devolve a tarefa ao projeto fixo.
         assertNull(tasks.getById(taskId)?.listId)
     }
+
+    @Test
+    fun habitRemindersReplaceListAndMirror() = runBlocking {
+        val db = testDb()
+        val checkins = CheckinRepositoryImpl(db)
+        val habits = HabitRepositoryImpl(db, checkins)
+        habits.save(habit())
+
+        // Vários horários por hábito; duplicado e inválido são filtrados.
+        habits.setHabitReminders("h1", listOf("21:00", "07:30", "07:30", "abc"))
+        val list = habits.habitRemindersFlow("h1").first()
+        assertEquals(listOf("07:30", "21:00"), list.map { it.time })
+        val saved = assertNotNull(habits.getById("h1"))
+        assertTrue(saved.reminderEnabled)
+        assertEquals("07:30", saved.reminderTime) // espelho = 1º horário
+
+        habits.setHabitReminders("h1", emptyList())
+        assertEquals(0, habits.habitRemindersFlow("h1").first().size)
+        assertFalse(assertNotNull(habits.getById("h1")).reminderEnabled)
+    }
 }
