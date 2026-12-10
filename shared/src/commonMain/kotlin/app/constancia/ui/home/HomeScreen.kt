@@ -204,6 +204,7 @@ fun HomeScreen(
     onCreate: () -> Unit = {},
     onOpenDiary: (String) -> Unit = {},
     onOpenReports: () -> Unit = {},
+    onOpenDayPage: (LocalDate) -> Unit = {},
     isPro: Boolean = false,
     onOpenPaywall: () -> Unit = {},
 ) {
@@ -387,7 +388,11 @@ fun HomeScreen(
                     missedDays = missedDays,
                     todayDate = todayDate,
                     selectedDate = selectedDate,
-                    onSelectDate = { selectedDate = it },
+                    // Fase 4: a pílula de um dia passado abre a Tela
+                    // do Dia; só a pílula de hoje troca o dia na Hoje.
+                    onSelectDate = {
+                        if (it < todayDate) onOpenDayPage(it) else selectedDate = it
+                    },
                 )
             }
 
