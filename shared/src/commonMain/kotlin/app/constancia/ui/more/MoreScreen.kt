@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -292,6 +293,19 @@ fun MoreScreen(
                 tag = "mais_desafios",
                 onClick = {
                     onOpenSection(app.constancia.ui.navigation.MaisSection.DESAFIOS)
+                },
+            )
+        }
+        item {
+            MenuButton(
+                icon = Icons.Filled.CalendarMonth,
+                tint = extra.tintAqua,
+                iconColor = extra.aquaColor,
+                title = "Calendário",
+                subtitle = "O mês dia a dia e a página de cada dia",
+                tag = "mais_calendario",
+                onClick = {
+                    onOpenSection(app.constancia.ui.navigation.MaisSection.CALENDARIO)
                 },
             )
         }
