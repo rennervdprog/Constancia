@@ -3,7 +3,6 @@ package app.constancia.ui.tasks
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
@@ -112,6 +113,7 @@ import app.constancia.model.CompletionReversal
 import app.constancia.model.SavedView
 import app.constancia.model.Session
 import app.constancia.model.TaskItem
+import app.constancia.model.TaskList
 import app.constancia.model.TaskProject
 import app.constancia.model.isoDayNumberCompat
 import app.constancia.model.toLocalDate
@@ -205,6 +207,12 @@ fun TasksScreen(
     var activeListKey by remember { mutableStateOf<String?>(null) }
     var showNewList by remember { mutableStateOf(false) }
     var newListName by remember { mutableStateOf("") }
+    var showListSheet by remember { mutableStateOf(false) }
+    // Reorganização (preview aprovado 2026-12-09): quantos filtros
+    // rápidos estão ativos — vira o selo no botão de filtro do topo.
+    val activeQuickFilters = (if (onlyP1) 1 else 0) +
+        (if (onlyWithDue) 1 else 0) +
+        (if (onlyWithReminder) 1 else 0)
 
     // Fase B (R1.1): histórico de ocorrências concluídas das séries —
     // completa a visão Feitas e o contador dela.
@@ -304,6 +312,16 @@ fun TasksScreen(
             task.listId == null && task.project.name == key.removePrefix("p:")
         }
     }
+    // Nome e contagem da lista atual, para o seletor de lista.
+    val activeListName = when (val key = activeListKey) {
+        null -> "Todas"
+        else -> if (key.startsWith("p:")) {
+            TaskProject.entries.firstOrNull { it.name == key.removePrefix("p:") }?.label ?: "Lista"
+        } else {
+            taskLists.firstOrNull { "l:${it.id}" == key }?.name ?: "Lista"
+        }
+    }
+    val activeListCount = activeListKey?.let { listOpenCount(it) } ?: tasks.count { !it.done }
     val listedTasks = tasks.filter { passesQuickFilters(it) && passesListFilter(it) }
     val overdueListed = overdueTasks(listedTasks, todayDate)
 
@@ -459,6 +477,7 @@ fun TasksScreen(
                         tag = "tasks_filters_btn",
                         active = showFilters,
                         onClick = { showFilters = true },
+                        badgeCount = activeQuickFilters,
                     )
                 }
                 Spacer(Modifier.height(3.dp))
@@ -614,49 +633,23 @@ fun TasksScreen(
         }
 
         item {
-            // O1 (Lote 3): linha de listas — Todas, os projetos fixos,
-            // as listas personalizadas e "+ Nova lista". Tocar filtra a
-            // visão atual; a contagem é de tarefas abertas na lista.
+            // Reorganização (preview aprovado 2026-12-09): a linha
+            // rolável de listas virou um seletor só — o nome da lista
+            // atual com a contagem; tocar abre a folha com todas as
+            // listas e "+ Nova lista".
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp)
-                    .horizontalScroll(rememberScrollState())
-                    .testTag("lists_row"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(top = 10.dp),
+                horizontalArrangement = Arrangement.Start,
             ) {
-                val openTotal = tasks.count { !it.done }
-                FilterOptionChip(
-                    label = if (openTotal > 0) "Todas $openTotal" else "Todas",
-                    selected = activeListKey == null,
-                    tag = "list_chip_all",
-                    onClick = { activeListKey = null },
-                )
-                TaskProject.entries.forEach { p ->
-                    val key = "p:${p.name}"
-                    val count = listOpenCount(key)
-                    FilterOptionChip(
-                        label = if (count > 0) "${p.label} $count" else p.label,
-                        selected = activeListKey == key,
-                        tag = "list_chip_p_${p.name}",
-                        onClick = { activeListKey = key },
-                    )
-                }
-                taskLists.forEach { list ->
-                    val key = "l:${list.id}"
-                    val count = listOpenCount(key)
-                    FilterOptionChip(
-                        label = if (count > 0) "${list.name} $count" else list.name,
-                        selected = activeListKey == key,
-                        tag = "list_chip_l_${list.id}",
-                        onClick = { activeListKey = key },
-                    )
-                }
-                FilterOptionChip(
-                    label = "+ Nova lista",
-                    selected = false,
-                    tag = "list_new",
-                    onClick = { showNewList = true; newListName = "" },
+                ListPickerChip(
+                    label = if (activeListCount > 0) {
+                        "$activeListName $activeListCount"
+                    } else {
+                        activeListName
+                    },
+                    onClick = { showListSheet = true },
                 )
             }
         }
@@ -708,34 +701,10 @@ fun TasksScreen(
             }
         }
 
-        item {
-            // Lote 1: filtros rápidos visíveis — sem abrir a folha.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterOptionChip(
-                    label = "Só P1",
-                    selected = onlyP1,
-                    tag = "filter_p1",
-                    onClick = { onlyP1 = !onlyP1 },
-                )
-                FilterOptionChip(
-                    label = "Com prazo",
-                    selected = onlyWithDue,
-                    tag = "filter_due",
-                    onClick = { onlyWithDue = !onlyWithDue },
-                )
-                FilterOptionChip(
-                    label = "Com lembrete",
-                    selected = onlyWithReminder,
-                    tag = "filter_reminder",
-                    onClick = { onlyWithReminder = !onlyWithReminder },
-                )
-            }
-        }
+        // Reorganização (preview aprovado 2026-12-09): os filtros
+        // rápidos (Só P1, Com prazo, Com lembrete) saíram desta fileira
+        // e foram para a folha de ajustes (TasksFilterSheet), com o selo
+        // no botão de filtro do topo quando algum está ativo.
 
         // Vistas salvas só ocupam a tela de quem as criou; criar uma
         // nova vive na folha de ajustes.
@@ -1421,6 +1390,24 @@ fun TasksScreen(
             },
         )
     }
+    if (showListSheet) {
+        ListPickerSheet(
+            taskLists = taskLists,
+            activeListKey = activeListKey,
+            totalOpen = tasks.count { !it.done },
+            openCount = { key -> listOpenCount(key) },
+            onDismiss = { showListSheet = false },
+            onSelect = { key ->
+                activeListKey = key
+                showListSheet = false
+            },
+            onNewList = {
+                showListSheet = false
+                showNewList = true
+                newListName = ""
+            },
+        )
+    }
     if (showFilters) {
         TasksFilterSheet(
             sortMode = sortMode,
@@ -1444,6 +1431,12 @@ fun TasksScreen(
                 showFilters = false
                 showNewView = true
             },
+            onlyP1 = onlyP1,
+            onlyWithDue = onlyWithDue,
+            onlyWithReminder = onlyWithReminder,
+            onOnlyP1Change = { onlyP1 = it },
+            onOnlyWithDueChange = { onlyWithDue = it },
+            onOnlyWithReminderChange = { onlyWithReminder = it },
         )
     }
 }
@@ -1563,6 +1556,7 @@ private fun HeaderIconButton(
     tag: String,
     active: Boolean,
     onClick: () -> Unit,
+    badgeCount: Int = 0,
 ) {
     val scheme = MaterialTheme.colorScheme
     val extra = MaterialTheme.constanciaExtra
@@ -1582,6 +1576,28 @@ private fun HeaderIconButton(
             tint = if (active) scheme.primary else extra.ink2,
             modifier = Modifier.size(19.dp),
         )
+        // Reorganização (preview aprovado 2026-12-09): selo com a
+        // quantidade de filtros rápidos ativos.
+        if (badgeCount > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(scheme.primary)
+                    .testTag("filter_badge"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = badgeCount.toString(),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    color = Color.White,
+                )
+            }
+        }
     }
 }
 
@@ -1735,6 +1751,12 @@ private fun TasksFilterSheet(
     onGroupByChange: (TaskGroupBy) -> Unit,
     onShowTemplates: () -> Unit,
     onNewView: () -> Unit,
+    onlyP1: Boolean,
+    onlyWithDue: Boolean,
+    onlyWithReminder: Boolean,
+    onOnlyP1Change: (Boolean) -> Unit,
+    onOnlyWithDueChange: (Boolean) -> Unit,
+    onOnlyWithReminderChange: (Boolean) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val extra = MaterialTheme.constanciaExtra
@@ -1778,6 +1800,31 @@ private fun TasksFilterSheet(
                         modifier = Modifier.size(17.dp),
                     )
                 }
+            }
+
+            FilterSectionLabel("MOSTRAR SÓ")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                FilterOptionChip(
+                    label = "Só P1",
+                    selected = onlyP1,
+                    tag = "filter_p1",
+                    onClick = { onOnlyP1Change(!onlyP1) },
+                )
+                FilterOptionChip(
+                    label = "Com prazo",
+                    selected = onlyWithDue,
+                    tag = "filter_due",
+                    onClick = { onOnlyWithDueChange(!onlyWithDue) },
+                )
+                FilterOptionChip(
+                    label = "Com lembrete",
+                    selected = onlyWithReminder,
+                    tag = "filter_reminder",
+                    onClick = { onOnlyWithReminderChange(!onlyWithReminder) },
+                )
             }
 
             FilterSectionLabel("ORDENAR POR")
@@ -1868,6 +1915,183 @@ private fun TasksFilterSheet(
 
             FilterSectionLabel("CORES")
             Legend(includeTopPadding = false)
+        }
+    }
+}
+
+/** Reorganização (preview aprovado 2026-12-09): folha de listas — Todas, os projetos fixos, as listas personalizadas (cada um com a contagem de abertas) e "+ Nova lista". */
+@Composable
+private fun ListPickerSheet(
+    taskLists: List<TaskList>,
+    activeListKey: String?,
+    totalOpen: Int,
+    openCount: (String) -> Int,
+    onDismiss: () -> Unit,
+    onSelect: (String?) -> Unit,
+    onNewList: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = MaterialTheme.constanciaExtra
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = scheme.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 30.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Listas",
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 17.sp),
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(scheme.surfaceVariant)
+                        .testTag("list_sheet_close")
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = "Fechar listas",
+                        tint = extra.ink2,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+            }
+
+            ListSheetRow(
+                label = "Todas",
+                count = totalOpen,
+                selected = activeListKey == null,
+                tag = "list_sheet_all",
+                onClick = { onSelect(null) },
+            )
+            TaskProject.entries.forEach { p ->
+                val key = "p:${p.name}"
+                ListSheetRow(
+                    label = p.label,
+                    count = openCount(key),
+                    selected = activeListKey == key,
+                    tag = "list_sheet_p_${p.name}",
+                    onClick = { onSelect(key) },
+                )
+            }
+            taskLists.forEach { list ->
+                val key = "l:${list.id}"
+                ListSheetRow(
+                    label = list.name,
+                    count = openCount(key),
+                    selected = activeListKey == key,
+                    tag = "list_sheet_l_${list.id}",
+                    onClick = { onSelect(key) },
+                )
+            }
+            ListSheetRow(
+                label = "+ Nova lista",
+                count = null,
+                selected = false,
+                tag = "list_sheet_new",
+                onClick = onNewList,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ListSheetRow(
+    label: String,
+    count: Int?,
+    selected: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = MaterialTheme.constanciaExtra
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(tag)
+            .clickable(onClick = onClick)
+            .padding(vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = if (selected) scheme.primary else extra.ink2,
+            modifier = Modifier.weight(1f),
+        )
+        if (count != null && count > 0) {
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        if (selected) {
+            Icon(
+                Icons.Filled.Check,
+                contentDescription = "Lista atual",
+                tint = scheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ListPickerChip(
+    label: String,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = MaterialTheme.constanciaExtra
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(99.dp))
+            .background(scheme.surface)
+            .border(1.5.dp, scheme.outline, RoundedCornerShape(99.dp))
+            .testTag("list_picker")
+            .clickable(onClick = onClick)
+            .padding(start = 13.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                ),
+                color = extra.ink2,
+            )
+            Icon(
+                Icons.Filled.ArrowDropDown,
+                contentDescription = "Trocar lista",
+                tint = extra.ink2,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }
