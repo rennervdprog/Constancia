@@ -2479,6 +2479,10 @@ class ConstanciaUiTest {
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Nenhuma tarefa neste dia.")
         }
+        // Volta ao topo antes: o botão voltar é o primeiro item da
+        // lista e sai da composição quando a lista está rolada.
+        composeRule.onNodeWithTag("day_page_list").performScrollToIndex(0)
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("day_page_back").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) {
             !nodesWithTag("day_page_list")
@@ -2553,16 +2557,12 @@ class ConstanciaUiTest {
                 .fetchSemanticsNodes().isNotEmpty(),
         )
         shot("85_fase4_pixel_abre_diario")
-        // O cartão do mês mostra a média do mês atual.
-        val monthsCap = listOf(
-            "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
-            "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
-        )
-        awaitText(
-            "${monthsCap[todayJ.monthValue - 1]} pelo seu humor",
-            "diary_list",
-            maxSwipes = 10,
-        )
+        // O cartão do mês mostra a média do mês atual. Ele é o item 3
+        // da lista (0 voltar, 1 editor, 2 ano em pixels, 3 cartão do
+        // mês) — rola direto pra ele. Não dá pra buscar pelo título:
+        // o calendário do mês, mais abaixo, tem o mesmo texto e o
+        // swipe pode parar nele com o cartão fora da composição.
+        composeRule.onNodeWithTag("diary_list").performScrollToIndex(3)
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWithTag("year_month_card")
         }
