@@ -2009,9 +2009,10 @@ class ConstanciaUiTest {
         }
         // Filtro rápido: só P1 esconde as P2 da lista. O Só P1 agora
         // mora na folha de ajustes (reorganização aprovada 2026-12-09);
-        // abrir a folha, ligar, fechar.
+        // abrir a folha, esperar a animação assentar e só então tocar.
         composeRule.onNodeWithTag("tasks_filters_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ajustes da lista") }
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("filter_p1").performClick()
         composeRule.onNodeWithTag("filters_close").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) {
@@ -2020,6 +2021,7 @@ class ConstanciaUiTest {
         shot("71_lote1_filtro_p1")
         composeRule.onNodeWithTag("tasks_filters_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ajustes da lista") }
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("filter_p1").performClick()
         composeRule.onNodeWithTag("filters_close").performClick()
         // Sem filtro, a tarefa de hoje volta — mas pode estar fora da
@@ -2216,12 +2218,13 @@ class ConstanciaUiTest {
         // A folha de ajustes abre e o Só P1 está lá (MOSTRAR SÓ).
         composeRule.onNodeWithTag("tasks_filters_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ajustes da lista") }
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("MOSTRAR SÓ").assertExists()
         composeRule.onNodeWithTag("filter_p1").performClick()
         shot("77_reorganizacao_filtros")
         composeRule.onNodeWithTag("filters_close").performClick()
         // O selo aparece no botão e a P2 some da lista.
-        composeRule.onNodeWithTag("filter_badge").assertExists()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("filter_badge") }
         composeRule.waitUntil(timeoutMillis = 8000) {
             !nodesWith("Ler 10 páginas")
         }
