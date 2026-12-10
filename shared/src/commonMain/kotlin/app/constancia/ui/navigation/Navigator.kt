@@ -26,7 +26,7 @@ enum class AppTab(val label: String, val icon: ImageVector) {
 }
 
 /** Seções acessíveis a partir da aba Mais. */
-enum class MaisSection { DIARIO, PROGRESSO, DESAFIOS }
+enum class MaisSection { DIARIO, PROGRESSO, DESAFIOS, CALENDARIO }
 
 class AppNavigator {
     var tab by mutableStateOf(AppTab.HOJE)
@@ -37,6 +37,10 @@ class AppNavigator {
     var showNewTask by mutableStateOf(false)
     /** Dia a abrir no editor do diário (vindo do cartão da Hoje). */
     var diaryDate by mutableStateOf<String?>(null)
+    /** Data ("yyyy-MM-dd") da Tela do Dia aberta por cima de tudo (Fase 4). */
+    var dayPageDate by mutableStateOf<String?>(null)
+    /** Mês ("yyyy-MM") a abrir no Calendário (vindo da Tela do Dia). */
+    var calendarMonth by mutableStateOf<String?>(null)
 
     fun navigateTo(tab: AppTab) {
         // Tocar em "Mais" já estando numa seção da Mais volta à raiz dela.
@@ -56,6 +60,19 @@ class AppNavigator {
     fun openDiary(date: String? = null) {
         diaryDate = date
         openMaisSection(MaisSection.DIARIO)
+    }
+
+    fun openCalendar(month: String? = null) {
+        calendarMonth = month
+        openMaisSection(MaisSection.CALENDARIO)
+    }
+
+    fun openDayPage(date: String) {
+        dayPageDate = date
+    }
+
+    fun closeDayPage() {
+        dayPageDate = null
     }
 }
 
