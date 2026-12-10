@@ -1718,6 +1718,10 @@ class ConstanciaUiTest {
         }
         composeRule.onNodeWithTag("past_confirm_btn").performClick()
         // Fecha a Tela do Dia antes de navegar (ela cobre a barra).
+        // Volta ao topo antes: o botão voltar é o primeiro item da
+        // lista e sai da composição quando a lista está rolada.
+        composeRule.onNodeWithTag("day_page_list").performScrollToIndex(0)
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("day_page_back").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) {
             !nodesWithTag("day_page_list")
@@ -2449,8 +2453,13 @@ class ConstanciaUiTest {
             composeRule.onAllNodesWithText("Não feito", substring = true)
                 .fetchSemanticsNodes().isNotEmpty(),
         )
+        // Tarefas e Diário ficam abaixo da dobra em 320dp: rola com
+        // gestos reais até cada texto compor antes de afirmar.
+        awaitTextReal("Comprar ração")
         org.junit.Assert.assertTrue(nodesWith("Comprar ração"))
+        awaitTextReal("Não feita")
         org.junit.Assert.assertTrue(nodesWith("Não feita"))
+        awaitTextReal("Dia corrido, mas consegui ler.")
         org.junit.Assert.assertTrue(nodesWith("Dia corrido, mas consegui ler."))
         shot("82_fase4_tela_do_dia")
         // "Ver o mês" volta ao calendário — no mês do dia.
@@ -2514,7 +2523,9 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("tab_MAIS").performClick()
         openMaisItem("mais_diario")
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("diary_list") }
-        awaitText("$year em pixels", "diary_list", maxSwipes = 10)
+        // O swipe do Compose não traz o cartão do ano à vista nesta
+        // lista (mesma lição da lista da Mais) — gestos reais.
+        awaitTextReal("$year em pixels", maxSwipes = 10)
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("year_pixels") }
         // O quadrado do dia semeado existe.
         composeRule.waitUntil(timeoutMillis = 8000) {
