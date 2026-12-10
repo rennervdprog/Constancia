@@ -67,6 +67,8 @@ import app.constancia.ui.paywall.PaywallScreen
 import app.constancia.ui.reports.ReportsScreen
 import app.constancia.ui.tasks.NewTaskSheet
 import app.constancia.ui.tasks.TasksScreen
+import app.constancia.ui.time.CalendarScreen
+import app.constancia.ui.time.DayPageScreen
 import kotlinx.coroutines.launch
 
 /**
@@ -156,6 +158,7 @@ fun AppContent(deps: AppDeps) {
                     onOpenReports = {
                         navigator.openMaisSection(MaisSection.PROGRESSO)
                     },
+                    onOpenDayPage = { date -> navigator.openDayPage(date.toString()) },
                     isPro = isPro,
                     onOpenPaywall = { navigator.showPaywall = true },
                 )
@@ -187,6 +190,14 @@ fun AppContent(deps: AppDeps) {
                         deps,
                         screenModifier,
                         onOpenPaywall = { navigator.showPaywall = true },
+                    )
+                    MaisSection.CALENDARIO -> CalendarScreen(
+                        deps = deps,
+                        modifier = screenModifier,
+                        initialMonth = navigator.calendarMonth,
+                        onConsumedInitialMonth = { navigator.calendarMonth = null },
+                        onBack = { navigator.maisSection = null },
+                        onOpenDayPage = { navigator.openDayPage(it) },
                     )
                     null -> MoreScreen(
                         deps,
@@ -232,6 +243,24 @@ fun AppContent(deps: AppDeps) {
         }
         if (navigator.showPaywall) {
             PaywallScreen(deps = deps, onClose = { navigator.showPaywall = false })
+        }
+        // Fase 4 — Tela do Dia por cima de tudo (inclusive da barra):
+        // a Hoje continua composta embaixo e volta intacta ao fechar.
+        val dayPage = navigator.dayPageDate
+        if (dayPage != null) {
+            DayPageScreen(
+                deps = deps,
+                dateYmd = dayPage,
+                onBack = { navigator.closeDayPage() },
+                onOpenCalendar = { date ->
+                    navigator.closeDayPage()
+                    navigator.openCalendar(date.take(7))
+                },
+                onOpenDiary = { date ->
+                    navigator.closeDayPage()
+                    navigator.openDiary(date)
+                },
+            )
         }
         // Sobreposição opaca por cima de tudo (inclusive da barra):
         // o app principal continua composto embaixo, sem criar dados,
