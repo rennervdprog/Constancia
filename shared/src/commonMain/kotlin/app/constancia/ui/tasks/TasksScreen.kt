@@ -1560,22 +1560,29 @@ private fun HeaderIconButton(
 ) {
     val scheme = MaterialTheme.colorScheme
     val extra = MaterialTheme.constanciaExtra
+    // O selo é irmão do botão clicável (não filho): filho de um Box
+    // clicável some da árvore de semântica e o teste não o encontra.
     Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(if (active) scheme.primaryContainer else scheme.surface)
-            .border(1.dp, extra.lineSoft, CircleShape)
-            .testTag(tag)
-            .clickable(onClick = onClick),
+        modifier = Modifier.size(38.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            icon,
-            contentDescription = contentDescription,
-            tint = if (active) scheme.primary else extra.ink2,
-            modifier = Modifier.size(19.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(if (active) scheme.primaryContainer else scheme.surface)
+                .border(1.dp, extra.lineSoft, CircleShape)
+                .testTag(tag)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = contentDescription,
+                tint = if (active) scheme.primary else extra.ink2,
+                modifier = Modifier.size(19.dp),
+            )
+        }
         // Reorganização (preview aprovado 2026-12-09): selo com a
         // quantidade de filtros rápidos ativos.
         if (badgeCount > 0) {
