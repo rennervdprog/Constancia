@@ -1920,6 +1920,7 @@ private fun TasksFilterSheet(
 }
 
 /** Reorganização (preview aprovado 2026-12-09): folha de listas — Todas, os projetos fixos, as listas personalizadas (cada um com a contagem de abertas) e "+ Nova lista". */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ListPickerSheet(
     taskLists: List<TaskList>,
