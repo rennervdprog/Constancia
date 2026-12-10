@@ -223,6 +223,7 @@ fun BackRow(
     subtitle: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    backTag: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -245,6 +246,7 @@ fun BackRow(
                     MaterialTheme.constanciaExtra.lineSoft,
                     RoundedCornerShape(13.dp),
                 )
+                .then(if (backTag != null) Modifier.testTag(backTag) else Modifier)
                 .clickable(onClick = onBack),
             contentAlignment = Alignment.Center,
         ) {
