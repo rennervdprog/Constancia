@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,6 +64,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -78,6 +80,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.constancia.AppDeps
+import app.constancia.domain.DOW_SHORT
 import app.constancia.domain.MONTHS
 import app.constancia.domain.QuickAddParse
 import app.constancia.domain.TaskGroupBy
@@ -116,6 +119,7 @@ import app.constancia.model.TaskItem
 import app.constancia.model.TaskList
 import app.constancia.model.TaskProject
 import app.constancia.model.isoDayNumberCompat
+import app.constancia.model.isoToAppDay
 import app.constancia.model.toLocalDate
 import app.constancia.model.toYmd
 import app.constancia.model.todayYmd
@@ -132,6 +136,15 @@ private enum class QuickDue { DEFAULT, TODAY, TOMORROW, NODATE }
 /** "terça" a partir da data (nome do dia sem o "-feira"). */
 private fun weekdayShortPt(date: LocalDate): String =
     WEEKDAYS_ISO_PT[date.isoDayNumberCompat() - 1].substringBefore("-")
+
+/** Lote 4: data pequena do chip da faixa — "qui, 10 de dez" no
+ *  amanhã, só "11 de dez" nos demais dias. */
+private fun proxDayDateText(day: LocalDate, isTomorrow: Boolean): String {
+    val monthPart = "${day.dayOfMonth} de ${MONTHS[day.monthNumber - 1]}"
+    if (!isTomorrow) return monthPart
+    val dow = DOW_SHORT[isoToAppDay(day.isoDayNumberCompat()) - 1].lowercase()
+    return "$dow, $monthPart"
+}
 
 /** Rótulo do grupo de hoje: "Hoje · terça, 20 de out". */
 private fun todayGroupLabel(today: LocalDate): String =
@@ -156,6 +169,11 @@ fun TasksScreen(
     val today = remember { todayYmd() }
     val todayDate = remember { today.toLocalDate() }
     val scope = rememberCoroutineScope()
+    // Lote 4 (faixa de datas nos Próximos): o estado da lista, para
+    // rolar até o dia tocado na faixa, e o chip selecionado nela
+    // (a data "yyyy-MM-dd" ou "depois"; null = nenhum).
+    val listState = rememberLazyListState()
+    var proxSelectedKey by remember { mutableStateOf<String?>(null) }
     val tasks by deps.tasks.allTasksFlow().collectAsState(initial = emptyList())
     val habits by deps.habits.habitsFlow().collectAsState(initial = emptyList())
     val habitNames = habits.associate { it.id to it.name }
@@ -437,6 +455,7 @@ fun TasksScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize().testTag("tasks_list"),
         contentPadding = PaddingValues(
             start = 20.dp, top = 10.dp, end = 20.dp, bottom = 118.dp,
@@ -1200,6 +1219,92 @@ fun TasksScreen(
                 // de 7 dias ganha o grupo "Depois" — antes sumia das
                 // quatro visões e só aparecia pela busca.
                 val later = laterTasks(listedTasks, todayDate)
+                // Lote 4 (faixa de datas): a faixa é o 1º item desta
+                // visão na LazyColumn — 5 itens fixos antes dela
+                // (cabeçalho, captura, chips de data, seletor de
+                // lista, visões) + a linha de vistas salvas e o campo
+                // de busca, quando abertos. O cabeçalho de cada dia
+                // fica 1 item depois da faixa + 2 itens por grupo
+                // anterior (cabeçalho + cartão).
+                val proxBaseIndex = 5 +
+                    (if (savedViews.isNotEmpty()) 1 else 0) +
+                    (if (searchOpen) 1 else 0)
+                fun proxHeadIndex(groupPosition: Int): Int =
+                    proxBaseIndex + 1 + groupPosition * 2
+                val daysWithTasks = groups.map { it.first }.toSet()
+                // A faixa fica presa no topo enquanto a lista rola —
+                // é ela que leva de um dia ao outro sem voltar ao topo.
+                stickyHeader(key = "prox-strip") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.background)
+                            .padding(top = 14.dp, bottom = 2.dp),
+                    ) {
+                        LazyRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("prox_strip"),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            for (offset in 1..6) {
+                                val day = todayDate.plus(DatePeriod(days = offset))
+                                val hasTasks = day in daysWithTasks
+                                item(key = "prox-chip-" + day.toString()) {
+                                    ProxDayChip(
+                                        name = if (offset == 1) {
+                                            "Amanhã"
+                                        } else {
+                                            weekdayShortPt(day).replaceFirstChar {
+                                                it.uppercase()
+                                            }
+                                        },
+                                        date = proxDayDateText(day, offset == 1),
+                                        selected = proxSelectedKey == day.toString(),
+                                        enabled = hasTasks,
+                                        tag = "prox_day_" + day.toString(),
+                                        onClick = {
+                                            proxSelectedKey = day.toString()
+                                            val groupIndex = groups.indexOfFirst {
+                                                it.first == day
+                                            }
+                                            if (groupIndex >= 0) {
+                                                scope.launch {
+                                                    listState.scrollToItem(
+                                                        proxHeadIndex(groupIndex),
+                                                    )
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                            if (later.isNotEmpty()) {
+                                item(key = "prox-chip-depois") {
+                                    ProxDayChip(
+                                        name = "Depois",
+                                        date = if (later.size == 1) {
+                                            "1 tarefa"
+                                        } else {
+                                            "${later.size} tarefas"
+                                        },
+                                        selected = proxSelectedKey == "depois",
+                                        enabled = true,
+                                        tag = "prox_day_depois",
+                                        onClick = {
+                                            proxSelectedKey = "depois"
+                                            scope.launch {
+                                                listState.scrollToItem(
+                                                    proxHeadIndex(groups.size),
+                                                )
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 if (groups.isEmpty() && later.isEmpty()) {
                     item {
                         GroupLabel(label = "Próximos dias", count = 0)
@@ -2148,6 +2253,68 @@ private fun FilterOptionChip(
             ),
             color = if (selected) scheme.primary else extra.ink2,
         )
+    }
+}
+
+/**
+ * Lote 4: chip de um dia na faixa dos Próximos — nome em destaque e
+ * data pequena, como no mock aprovado. Selecionado = primário; dia
+ * sem tarefas = acinzentado e sem ação (não há seção para rolar).
+ */
+@Composable
+private fun ProxDayChip(
+    name: String,
+    date: String,
+    selected: Boolean,
+    enabled: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (selected) {
+                    scheme.primary
+                } else if (enabled) {
+                    scheme.surface
+                } else {
+                    scheme.surfaceVariant
+                },
+            )
+            .border(
+                1.dp,
+                if (selected) scheme.primary else scheme.outline,
+                RoundedCornerShape(12.dp),
+            )
+            .alpha(if (enabled) 1f else 0.45f)
+            .testTag(tag)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Column {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = if (selected) scheme.onPrimary else scheme.onSurface,
+            )
+            Text(
+                text = date,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = if (selected) {
+                    scheme.onPrimary.copy(alpha = 0.8f)
+                } else {
+                    scheme.onSurfaceVariant
+                },
+            )
+        }
     }
 }
 
