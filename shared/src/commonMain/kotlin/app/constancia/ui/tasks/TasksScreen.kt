@@ -3,6 +3,7 @@ package app.constancia.ui.tasks
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -159,7 +160,7 @@ private fun todayGroupLabel(today: LocalDate): String =
  * destaca as atrasadas numa faixa própria, agrupa as pendências (por
  * sessão, no padrão) e recolhe as Feitas hoje no fim.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun TasksScreen(
     deps: AppDeps,
