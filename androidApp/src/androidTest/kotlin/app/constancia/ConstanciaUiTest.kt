@@ -2009,7 +2009,9 @@ class ConstanciaUiTest {
         }
         // Filtro rápido: só P1 esconde as P2 da lista. O Só P1 agora
         // mora na folha de ajustes (reorganização aprovada 2026-12-09);
-        // abrir a folha, esperar a animação assentar e só então tocar.
+        // voltar ao topo (o cabeçalho é item da lista e sai da tela
+        // quando ela rola), abrir a folha, esperar a animação assentar.
+        composeRule.onNodeWithTag("tasks_list").performScrollToIndex(0)
         composeRule.onNodeWithTag("tasks_filters_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ajustes da lista") }
         composeRule.waitForIdle()
@@ -2019,6 +2021,7 @@ class ConstanciaUiTest {
             !nodesWith("Ler 10 páginas")
         }
         shot("71_lote1_filtro_p1")
+        composeRule.onNodeWithTag("tasks_list").performScrollToIndex(0)
         composeRule.onNodeWithTag("tasks_filters_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ajustes da lista") }
         composeRule.waitForIdle()
@@ -2224,6 +2227,7 @@ class ConstanciaUiTest {
         shot("77_reorganizacao_filtros")
         composeRule.onNodeWithTag("filters_close").performClick()
         // O selo aparece no botão e a P2 some da lista.
+        shot("79_reorganizacao_selo")
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("filter_badge") }
         composeRule.waitUntil(timeoutMillis = 8000) {
             !nodesWith("Ler 10 páginas")
