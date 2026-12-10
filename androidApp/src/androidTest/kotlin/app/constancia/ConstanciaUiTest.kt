@@ -2007,13 +2007,21 @@ class ConstanciaUiTest {
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Revisar planilha")
         }
-        // Filtro rápido: só P1 esconde as P2 da lista.
+        // Filtro rápido: só P1 esconde as P2 da lista. O Só P1 agora
+        // mora na folha de ajustes (reorganização aprovada 2026-12-09);
+        // abrir a folha, ligar, fechar.
+        composeRule.onNodeWithTag("tasks_filters_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ajustes da lista") }
         composeRule.onNodeWithTag("filter_p1").performClick()
+        composeRule.onNodeWithTag("filters_close").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) {
             !nodesWith("Ler 10 páginas")
         }
         shot("71_lote1_filtro_p1")
+        composeRule.onNodeWithTag("tasks_filters_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ajustes da lista") }
         composeRule.onNodeWithTag("filter_p1").performClick()
+        composeRule.onNodeWithTag("filters_close").performClick()
         // Sem filtro, a tarefa de hoje volta — mas pode estar fora da
         // viewport (a lista cresceu); rola até ela.
         awaitText("Ler 10 páginas", "tasks_list")
@@ -2128,8 +2136,11 @@ class ConstanciaUiTest {
             )
         }
         composeRule.onNodeWithTag("tab_TAREFAS").performClick()
-        // Criar a lista "Faculdade" pela linha de listas.
-        composeRule.onNodeWithTag("list_new").performScrollTo().performClick()
+        // Criar a lista "Faculdade" pelo seletor de lista.
+        composeRule.onNodeWithTag("list_picker").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("list_sheet_new")
+            .performScrollTo().performClick()
         composeRule.onNodeWithTag("list_name_field").performTextInput("Faculdade")
         composeRule.onNodeWithTag("list_create_confirm").performClick()
         composeRule.waitForIdle()
@@ -2142,7 +2153,10 @@ class ConstanciaUiTest {
         composeRule.waitForIdle()
         // A criação seleciona a lista; voltar a Todas para isolar o
         // #faculdade (sem filtro, só o # põe a tarefa na lista).
-        composeRule.onNodeWithTag("list_chip_all").performScrollTo().performClick()
+        composeRule.onNodeWithTag("list_picker").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("list_sheet_all")
+            .performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("tasks_quick_input")
             .performTextInput("Estudar #faculdade")
@@ -2150,21 +2164,74 @@ class ConstanciaUiTest {
         composeRule.waitForIdle()
         shot("75_lote3_listas")
         // Filtrar pela Faculdade: "Estudar" está na lista.
-        composeRule.onNodeWithTag("list_chip_l_$listId")
+        composeRule.onNodeWithTag("list_picker").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("list_sheet_l_$listId")
             .performScrollTo().performClick()
         awaitText("Estudar", "tasks_list")
         // Filtrar por Trabalho: "Estudar" não está em lugar nenhum
         // (a Próxima é a "Urgente", não ela).
-        composeRule.onNodeWithTag("list_chip_p_TRABALHO")
+        composeRule.onNodeWithTag("list_picker").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("list_sheet_p_TRABALHO")
             .performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Estudar").assertDoesNotExist()
-        // Voltar a Todas: "Estudar" volta. A linha de listas pode estar
-        // rolada para a direita (o chip Trabalho fica no fim), então
-        // rolar até o "Todas" antes de tocar.
-        composeRule.onNodeWithTag("list_chip_all").performScrollTo().performClick()
+        // Voltar a Todas: "Estudar" volta.
+        composeRule.onNodeWithTag("list_picker").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("list_sheet_all")
+            .performScrollTo().performClick()
         awaitText("Estudar", "tasks_list")
         shot("76_lote3_lista_faculdade")
+    }
+
+    // Reorganização (preview aprovado 2026-12-09): sem a fileira de
+    // filtros e sem a linha de listas — o Só P1 mora na folha de
+    // ajustes (com selo no botão) e as listas moram no seletor.
+    @Test
+    fun roteiro46_reorganizacaoSeletorESelo() {
+        val todayJ = java.time.LocalDate.now()
+        val today = todayJ.toString()
+        runBlocking {
+            deps.tasks.add(
+                app.constancia.model.NewTask(
+                    title = "Urgente",
+                    project = app.constancia.model.TaskProject.ENTRADA,
+                    priority = 1,
+                    dueDate = today,
+                ),
+            )
+            deps.tasks.add(
+                app.constancia.model.NewTask(
+                    title = "Ler 10 páginas",
+                    project = app.constancia.model.TaskProject.PESSOAL,
+                    priority = 2,
+                    dueDate = today,
+                ),
+            )
+        }
+        composeRule.onNodeWithTag("tab_TAREFAS").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ler 10 páginas") }
+        // A folha de ajustes abre e o Só P1 está lá (MOSTRAR SÓ).
+        composeRule.onNodeWithTag("tasks_filters_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ajustes da lista") }
+        composeRule.onNodeWithText("MOSTRAR SÓ").assertExists()
+        composeRule.onNodeWithTag("filter_p1").performClick()
+        shot("77_reorganizacao_filtros")
+        composeRule.onNodeWithTag("filters_close").performClick()
+        // O selo aparece no botão e a P2 some da lista.
+        composeRule.onNodeWithTag("filter_badge").assertExists()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            !nodesWith("Ler 10 páginas")
+        }
+        // O seletor abre a folha de listas com Todas e "+ Nova lista".
+        composeRule.onNodeWithTag("list_picker").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Listas") }
+        composeRule.onNodeWithText("Todas").assertExists()
+        composeRule.onNodeWithText("+ Nova lista").assertExists()
+        shot("78_reorganizacao_listas")
+        composeRule.onNodeWithTag("list_sheet_close").performClick()
     }
 }
 
