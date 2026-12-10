@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.constancia.AppDeps
 import app.constancia.domain.DayState
@@ -408,7 +410,7 @@ private fun CalendarLegendItem(swatch: LegendSwatch, label: String) {
 }
 
 @Composable
-private fun CalendarDayCell(
+private fun RowScope.CalendarDayCell(
     day: LocalDate,
     state: DayState,
     isToday: Boolean,
