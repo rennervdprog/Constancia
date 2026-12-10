@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,6 +69,7 @@ import app.constancia.domain.DIARY_TAGS
 import app.constancia.domain.DOW_FULL
 import app.constancia.domain.MONTHS_PT
 import app.constancia.domain.MOOD_LABELS
+import app.constancia.domain.bestMoodMonth
 import app.constancia.domain.computeDiaryPattern
 import app.constancia.domain.dateLinePt
 import app.constancia.domain.diaryMatchesQuery
@@ -74,9 +77,11 @@ import app.constancia.domain.diaryStreak
 import app.constancia.domain.doneDatesFor
 import app.constancia.domain.donePairs
 import app.constancia.domain.promptIndexFor
+import app.constancia.domain.yearStartMonday
 import app.constancia.model.DiaryEntry
 import app.constancia.model.isoDayNumberCompat
 import app.constancia.model.toLocalDate
+import app.constancia.model.toYmd
 import app.constancia.model.todayYmd
 import app.constancia.theme.constanciaExtra
 import app.constancia.ui.common.BackRow
@@ -195,7 +200,7 @@ fun DiaryScreen(
         .sortedByDescending { it.date }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().testTag("diary_list"),
         contentPadding = PaddingValues(start = 20.dp, top = 10.dp, end = 20.dp, bottom = 118.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -539,6 +544,23 @@ fun DiaryScreen(
                     }
                 }
             }
+        }
+
+        // Fase 4 — Ano em pixels: o ano inteiro, um quadrado por dia
+        // na cor do humor. Tocar num quadrado abre o diário daquele
+        // dia (dia sem registro abre para registrar).
+        item {
+            YearPixelsCard(
+                entries = entries,
+                todayDate = todayDate,
+                onOpenDay = { formDate = it },
+            )
+        }
+        item {
+            YearMonthCard(
+                entries = entries,
+                todayDate = todayDate,
+            )
         }
 
         // Cartão Padrões (cruza diário × hábitos com dados reais).
@@ -1155,4 +1177,243 @@ private fun monthNamePt(month: Int): String {
         "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
     )
     return names[(month - 1).coerceIn(0, 11)]
+}
+
+/**
+ * Fase 4 — Ano em pixels: grade do ano inteiro estilo GitHub
+ * (colunas = semanas, 7 linhas seg..dom), cada quadrado na cor do
+ * humor daquele dia; sem registro = neutro; futuro e dias fora do
+ * ano = transparente. Tocar num quadrado abre o diário do dia.
+ */
+@Composable
+private fun YearPixelsCard(
+    entries: List<DiaryEntry>,
+    todayDate: LocalDate,
+    onOpenDay: (String) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = MaterialTheme.constanciaExtra
+    val year = todayDate.year
+    val start = yearStartMonday(year)
+    val lastDay = LocalDate(year, 12, 31)
+    val totalDays = lastDay.toEpochDays() - start.toEpochDays() + 1
+    val cols = (totalDays + 6) / 7
+    val moodByDate = entries.mapNotNull { entry ->
+        entry.mood?.let { entry.date to it }
+    }.toMap()
+    val yearMoods = moodByDate.values.toList()
+    val moodsByMonth = entries.mapNotNull { entry ->
+        entry.mood?.let { entry.date.toLocalDate().monthNumber to it }
+    }.groupBy({ it.first }, { it.second })
+    val bestMonth = bestMoodMonth(moodsByMonth)
+    val scrollState = rememberScrollState()
+    // Abre mostrando as semanas recentes (o fim do ano), não janeiro.
+    LaunchedEffect(scrollState.maxValue) {
+        if (scrollState.maxValue > 0) scrollState.scrollTo(scrollState.maxValue)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(scheme.surface, RoundedCornerShape(24.dp))
+            .border(BorderStroke(1.dp, extra.lineSoft), RoundedCornerShape(24.dp))
+            .padding(18.dp)
+            .testTag("year_pixels"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "$year em pixels",
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                ),
+                color = scheme.onSurface,
+            )
+            Text(
+                text = yearMoods.size.toString() + " dias registrados",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Seu ano, dia a dia. Toque num quadrado para ver o dia.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = scheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(scrollState),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                // Rótulos dos meses, largura proporcional aos dias.
+                Row(
+                    modifier = Modifier.width((cols * 14).dp),
+                ) {
+                    for (month in 1..12) {
+                        val first = LocalDate(year, month, 1)
+                        val daysInMonth = first.plus(DatePeriod(months = 1))
+                            .toEpochDays() - first.toEpochDays()
+                        Box(
+                            modifier = Modifier.width((daysInMonth * 2).dp),
+                        ) {
+                            Text(
+                                text = MONTHS_PT[month - 1].take(3),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                // Grade: colunas = semanas, 7 linhas (seg..dom).
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    for (col in 0 until cols) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            for (row in 0 until 7) {
+                                val day = start.plus(
+                                    DatePeriod(days = col * 7 + row),
+                                )
+                                val inYear = day.year == year
+                                val isFuture = day > todayDate
+                                val mood = if (inYear && !isFuture) {
+                                    moodByDate[day.toYmd()]
+                                } else {
+                                    null
+                                }
+                                val clickableDay = inYear && !isFuture
+                                Box(
+                                    modifier = Modifier
+                                        .size(11.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(
+                                            when {
+                                                !inYear || isFuture -> Color.Transparent
+                                                mood != null -> moodColor(mood)
+                                                else -> scheme.surfaceVariant
+                                            },
+                                        )
+                                        .then(
+                                            if (clickableDay) {
+                                                Modifier
+                                                    .clickable {
+                                                        onOpenDay(day.toYmd())
+                                                    }
+                                                    .testTag("year_pixel_${day.toYmd()}")
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "Média " +
+                    (if (yearMoods.isEmpty()) "—"
+                    else fmtAvg(yearMoods.average())) +
+                    (if (bestMonth != null) {
+                        " · melhor mês: " + MONTHS_PT[bestMonth - 1]
+                    } else {
+                        ""
+                    }),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = "Menos",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                for (level in 1..5) {
+                    Box(
+                        modifier = Modifier
+                            .size(11.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(moodColor(level)),
+                    )
+                }
+                Text(
+                    text = "Mais",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** Fase 4 — o mês atual pelo humor: média e quantos dias com humor 4 ou 5. */
+@Composable
+private fun YearMonthCard(
+    entries: List<DiaryEntry>,
+    todayDate: LocalDate,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = MaterialTheme.constanciaExtra
+    val monthName = MONTHS_PT[todayDate.monthNumber - 1]
+        .replaceFirstChar { it.uppercase() }
+    val monthMoods = entries.mapNotNull { entry ->
+        val d = entry.date.toLocalDate()
+        if (d.year == todayDate.year && d.monthNumber == todayDate.monthNumber) {
+            entry.mood
+        } else {
+            null
+        }
+    }
+    val goodDays = monthMoods.count { it >= 4 }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(scheme.surface, RoundedCornerShape(24.dp))
+            .border(BorderStroke(1.dp, extra.lineSoft), RoundedCornerShape(24.dp))
+            .padding(18.dp)
+            .testTag("year_month_card"),
+    ) {
+        Text(
+            text = "$monthName pelo seu humor",
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.ExtraBold,
+            ),
+            color = scheme.onSurface,
+        )
+        Spacer(Modifier.height(6.dp))
+        if (monthMoods.isEmpty()) {
+            Text(
+                text = "Sem registros de humor neste mês ainda.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+            )
+        } else {
+            Text(
+                text = "Média " + fmtAvg(monthMoods.average()) + " neste mês",
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurface,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = monthMoods.size.toString() + " dias registrados · " +
+                    goodDays.toString() + " com humor 4 ou 5",
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+    }
 }
