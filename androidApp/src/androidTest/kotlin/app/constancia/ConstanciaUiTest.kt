@@ -2241,6 +2241,88 @@ class ConstanciaUiTest {
         shot("78_reorganizacao_listas")
         composeRule.onNodeWithTag("list_sheet_close").performClick()
     }
+
+    @Test
+    fun roteiro47_faixaDeDatasNosProximos() {
+        val todayJ = java.time.LocalDate.now()
+        val tomorrow = todayJ.plusDays(1).toString()
+        val plus2 = todayJ.plusDays(2).toString()
+        val plus10 = todayJ.plusDays(10).toString()
+        runBlocking {
+            deps.tasks.add(
+                app.constancia.model.NewTask(
+                    title = "Dentista amanhã",
+                    project = app.constancia.model.TaskProject.PESSOAL,
+                    priority = 2,
+                    dueDate = tomorrow,
+                ),
+            )
+            deps.tasks.add(
+                app.constancia.model.NewTask(
+                    title = "Revisar contrato",
+                    project = app.constancia.model.TaskProject.TRABALHO,
+                    priority = 2,
+                    dueDate = plus2,
+                ),
+            )
+            deps.tasks.add(
+                app.constancia.model.NewTask(
+                    title = "Plano distante",
+                    project = app.constancia.model.TaskProject.ENTRADA,
+                    priority = 2,
+                    dueDate = plus10,
+                ),
+            )
+        }
+        composeRule.onNodeWithTag("tab_TAREFAS").performClick()
+        composeRule.onNodeWithTag("tasks_list").performScrollToIndex(0)
+        composeRule.onNodeWithTag("view_chip_PROXIMOS").performClick()
+        // A faixa aparece com os dias da janela.
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("prox_strip") }
+        composeRule.onNodeWithTag("prox_day_$tomorrow").assertExists()
+        composeRule.onNodeWithTag("prox_day_$plus2").assertExists()
+        // Tocar no dia +2 rola até a seção dele: o rótulo do grupo
+        // e a tarefa aparecem sem rolar a lista à mão (se a rolagem
+        // falhasse, o waitUntil estouraria — não há swipe aqui).
+        tapTagAtCenter("prox_day_$plus2")
+        composeRule.waitForIdle()
+        val dayPlus2 = todayJ.plusDays(2)
+        val dowPt = mapOf(
+            java.time.DayOfWeek.MONDAY to "Segunda",
+            java.time.DayOfWeek.TUESDAY to "Terça",
+            java.time.DayOfWeek.WEDNESDAY to "Quarta",
+            java.time.DayOfWeek.THURSDAY to "Quinta",
+            java.time.DayOfWeek.FRIDAY to "Sexta",
+            java.time.DayOfWeek.SATURDAY to "Sábado",
+            java.time.DayOfWeek.SUNDAY to "Domingo",
+        )[dayPlus2.dayOfWeek] ?: ""
+        val monthsPt = listOf(
+            "jan", "fev", "mar", "abr", "mai", "jun",
+            "jul", "ago", "set", "out", "nov", "dez",
+        )
+        val groupTitlePlus2 =
+            "$dowPt · ${dayPlus2.dayOfMonth} de ${monthsPt[dayPlus2.monthValue - 1]}"
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(groupTitlePlus2) }
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Revisar contrato") }
+        shot("80_lote4_faixa_dia")
+        // Volta ao topo e revela o chip Depois rolando a faixa.
+        composeRule.onNodeWithTag("tasks_list").performScrollToIndex(0)
+        composeRule.waitForIdle()
+        var tries = 0
+        while (!nodesWithTag("prox_day_depois") && tries < 4) {
+            composeRule.onNodeWithTag("prox_strip")
+                .performTouchInput { swipeLeft() }
+            composeRule.waitForIdle()
+            tries++
+        }
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("prox_day_depois")
+        }
+        tapTagAtCenter("prox_day_depois")
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Plano distante") }
+        shot("81_lote4_faixa_depois")
+    }
 }
 
 /**
