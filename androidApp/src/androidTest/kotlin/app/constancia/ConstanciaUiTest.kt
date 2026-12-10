@@ -1689,19 +1689,18 @@ class ConstanciaUiTest {
             composeRule.waitForIdle()
             return
         }
-        // Abre o dia de ontem pela pílula da semana.
+        // Abre o dia de ontem pela pílula da semana — Fase 4: a
+        // pílula de dia passado abre a Tela do Dia (não mais a Hoje).
         composeRule.onNodeWithTag("week_pill_$yesterday").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("day_page_list")
+        }
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Revisar planilha")
         }
         shot("58_dia_passado_pendente")
-        // Sobe a lista para o cartão da sessão sair de trás da barra
-        // flutuante (o clique sob o overlay não atravessa).
-        device.swipe(160, 470, 160, 300, 12)
-        device.swipe(160, 470, 160, 300, 12)
-        composeRule.waitForIdle()
         // O check NÃO marca direto: a confirmação aparece.
-        composeRule.onNodeWithTag("task_check").performClick()
+        tapTagAtCenter("day_task_check")
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Registrar como feito?")
         }
@@ -1713,11 +1712,16 @@ class ConstanciaUiTest {
         }
         org.junit.Assert.assertTrue(nodesWith("Revisar planilha"))
         // Confirmar marca de verdade — a tarefa aparece nas Feitas.
-        composeRule.onNodeWithTag("task_check").performClick()
+        tapTagAtCenter("day_task_check")
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Registrar como feito?")
         }
         composeRule.onNodeWithTag("past_confirm_btn").performClick()
+        // Fecha a Tela do Dia antes de navegar (ela cobre a barra).
+        composeRule.onNodeWithTag("day_page_back").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            !nodesWithTag("day_page_list")
+        }
         composeRule.onNodeWithTag("tab_TAREFAS").performClick()
         composeRule.onNodeWithTag("view_chips_row")
             .performTouchInput { swipeLeft() }
@@ -2322,6 +2326,236 @@ class ConstanciaUiTest {
         composeRule.waitForIdle()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Plano distante") }
         shot("81_lote4_faixa_depois")
+    }
+
+    /** Toca num dia futuro do calendário por coordenadas (a célula não tem clique). */
+    private fun tapFutureCalendarDay(tag: String) {
+        var rounds = 0
+        while (rounds < 6) {
+            composeRule.waitForIdle()
+            val node = runCatching {
+                composeRule.onNodeWithTag(tag).fetchSemanticsNode()
+            }.getOrNull()
+            if (node != null) {
+                val b = node.boundsInRoot
+                when {
+                    b.width > 0f && b.center.y in 140f..485f -> {
+                        device.click(b.center.x.toInt(), b.center.y.toInt())
+                        composeRule.waitForIdle()
+                        return
+                    }
+                    b.width > 0f && b.center.y > 485f ->
+                        device.swipe(160, 470, 160, 330, 12)
+                    else ->
+                        device.swipe(160, 470, 160, 330, 12)
+                }
+            } else {
+                device.swipe(160, 470, 160, 330, 12)
+            }
+            rounds++
+        }
+    }
+
+    @Test
+    fun roteiro48_pacoteTempo_mesDiaTelaDoDia() {
+        // Fase 4 (Pacote Tempo) — prova de fechamento: mês → dia →
+        // Tela do Dia, conferindo os estados contra o banco. Semeia
+        // hábitos, tarefas e diário num dia passado e confere o resumo,
+        // os estados, a navegação e a confirmação do registro passado.
+        val todayJ = java.time.LocalDate.now()
+        val seedDay = todayJ.minusDays(2)
+        val seedYmd = seedDay.toString()
+        runBlocking {
+            val h1 = app.constancia.model.Habit(
+                id = "fase4-ler",
+                name = "Ler",
+                icon = "check",
+                color = 0L,
+                goalType = app.constancia.model.GoalType.BINARY,
+                targetQuantity = 1.0,
+                quantityUnit = "",
+                frequencyType = app.constancia.model.FrequencyType.DAILY,
+                daysOfWeek = emptyList(),
+                weeklyTarget = 3,
+                session = app.constancia.model.Session.MANHA,
+                reminderEnabled = false,
+                reminderTime = "",
+                paused = false,
+                createdAt = "2026-01-01T12:00:00Z",
+                sortOrder = 0,
+            )
+            val h2 = h1.copy(id = "fase4-meditar", name = "Meditar")
+            deps.habits.save(h1)
+            deps.habits.save(h2)
+            // "Ler" feito no dia; "Meditar" sem registro (perdido).
+            deps.checkins.toggle("fase4-ler", seedYmd)
+            deps.tasks.add(
+                app.constancia.model.NewTask(
+                    title = "Comprar ração",
+                    project = app.constancia.model.TaskProject.CASA,
+                    dueDate = seedYmd,
+                ),
+            )
+            deps.diary.save(
+                seedYmd,
+                4, "Dia corrido, mas consegui ler.", 4, 7.0,
+            )
+        }
+        val monthsCap = listOf(
+            "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+            "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+        )
+        val currentTitle = "${monthsCap[todayJ.monthValue - 1]} de ${todayJ.year}"
+        val prevMonth = todayJ.minusMonths(1)
+        val prevTitle = "${monthsCap[prevMonth.monthValue - 1]} de ${prevMonth.year}"
+        // Mais → Calendário, no mês atual.
+        composeRule.onNodeWithTag("tab_MAIS").performClick()
+        openMaisItem("mais_calendario")
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("cal_list") }
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(currentTitle) }
+        // Navegação de mês: volta e avança (não passa do mês atual).
+        composeRule.onNodeWithTag("cal_month_prev").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(prevTitle) }
+        composeRule.onNodeWithTag("cal_month_next").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(currentTitle) }
+        // Dia futuro não abre a Tela do Dia.
+        val lastDayOfMonth = todayJ.withDayOfMonth(todayJ.lengthOfMonth())
+        val futureDay = if (todayJ.plusDays(2) <= lastDayOfMonth) {
+            todayJ.plusDays(2)
+        } else {
+            lastDayOfMonth
+        }
+        if (futureDay > todayJ) {
+            tapFutureCalendarDay("cal_day_$futureDay")
+            composeRule.waitForIdle()
+            org.junit.Assert.assertTrue(!nodesWithTag("day_page_list"))
+            org.junit.Assert.assertTrue(nodesWithTag("cal_list"))
+        }
+        // O dia semeado pode estar no mês passado (dia 1 ou 2).
+        if (seedDay.monthValue != todayJ.monthValue) {
+            composeRule.onNodeWithTag("cal_month_prev").performClick()
+            composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(prevTitle) }
+        }
+        // Tocar no dia abre a Tela do Dia com os estados do banco.
+        tapTagAtCenter("cal_day_$seedYmd")
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("day_page_list") }
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("1 de 2 hábitos feitos") }
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("0 de 1 tarefas") }
+        org.junit.Assert.assertTrue(nodesWith("Humor 4 · Bom"))
+        org.junit.Assert.assertTrue(nodesWith("Dormiu 7h"))
+        org.junit.Assert.assertTrue(nodesWith("Ler"))
+        org.junit.Assert.assertTrue(nodesWith("Meditar"))
+        org.junit.Assert.assertTrue(
+            composeRule.onAllNodesWithText("Não feito", substring = true)
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        org.junit.Assert.assertTrue(nodesWith("Comprar ração"))
+        org.junit.Assert.assertTrue(nodesWith("Não feita"))
+        org.junit.Assert.assertTrue(nodesWith("Dia corrido, mas consegui ler."))
+        shot("82_fase4_tela_do_dia")
+        // "Ver o mês" volta ao calendário — no mês do dia.
+        tapTagAtCenter("day_page_month_link")
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("cal_list") }
+        shot("83_fase4_calendario")
+        // Reabre o dia e conclui a tarefa pendente: a confirmação
+        // aparece (mesma regra dos dias passados) e, confirmada, a
+        // tarefa sai da página do dia e vai para as Feitas.
+        tapTagAtCenter("cal_day_$seedYmd")
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("day_page_list") }
+        tapTagAtCenter("day_task_check")
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Registrar como feito?")
+        }
+        composeRule.onNodeWithTag("past_confirm_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Nenhuma tarefa neste dia.")
+        }
+        composeRule.onNodeWithTag("day_page_back").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            !nodesWithTag("day_page_list")
+        }
+        composeRule.onNodeWithTag("tab_TAREFAS").performClick()
+        composeRule.onNodeWithTag("view_chips_row")
+            .performTouchInput { swipeLeft() }
+        composeRule.onNodeWithTag("view_chip_FEITAS").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Comprar ração") }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun roteiro49_pacoteTempo_anoEmPixels() {
+        // Fase 4 — Ano em pixels: a grade do ano no Diário mostra o
+        // humor semeado e tocar num quadrado abre o diário do dia.
+        val todayJ = java.time.LocalDate.now()
+        val year = todayJ.year
+        // Dias semeados dentro do ano atual (no começo de janeiro,
+        // os dias mais antigos caem no ano anterior e não têm quadrado).
+        val seeds = listOf(3, 8, 12)
+            .map { todayJ.minusDays(it.toLong()) }
+            .filter { it.year == year }
+        val moods = listOf(5, 2, 4)
+        runBlocking {
+            seeds.forEachIndexed { index, day ->
+                deps.diary.save(
+                    day.toString(),
+                    moods[index], "Dia de teste ${index + 1}", 3, 7.0,
+                )
+            }
+            if (seeds.isEmpty()) {
+                deps.diary.save(
+                    todayJ.toString(),
+                    5, "Dia de teste 1", 3, 7.0,
+                )
+            }
+        }
+        val firstSeed = if (seeds.isNotEmpty()) seeds[0] else todayJ
+        val firstNote = "Dia de teste 1"
+        // Mais → Diário e rola até o ano em pixels.
+        composeRule.onNodeWithTag("tab_MAIS").performClick()
+        openMaisItem("mais_diario")
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("diary_list") }
+        awaitText("$year em pixels", "diary_list", maxSwipes = 10)
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("year_pixels") }
+        // O quadrado do dia semeado existe.
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("year_pixel_$firstSeed")
+        }
+        shot("84_fase4_ano_em_pixels")
+        // Tocar no quadrado abre o diário daquele dia (nota semeada).
+        tapTagAtCenter("year_pixel_$firstSeed")
+        composeRule.onNodeWithTag("diary_list").performScrollToIndex(0)
+        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(firstNote) }
+        // A data do editor é a do dia tocado.
+        val weekdays = listOf(
+            "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira",
+            "sexta-feira", "sábado", "domingo",
+        )
+        val monthsLow = listOf(
+            "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+            "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+        )
+        val dateLine = "${weekdays[firstSeed.dayOfWeek.value - 1]}, " +
+            "${firstSeed.dayOfMonth} de ${monthsLow[firstSeed.monthValue - 1]}"
+        org.junit.Assert.assertTrue(
+            composeRule.onAllNodesWithText(dateLine, substring = true)
+                .fetchSemanticsNodes().isNotEmpty(),
+        )
+        shot("85_fase4_pixel_abre_diario")
+        // O cartão do mês mostra a média do mês atual.
+        val monthsCap = listOf(
+            "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+            "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+        )
+        awaitText(
+            "${monthsCap[todayJ.monthValue - 1]} pelo seu humor",
+            "diary_list",
+            maxSwipes = 10,
+        )
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("year_month_card")
+        }
+        composeRule.waitForIdle()
     }
 }
 
