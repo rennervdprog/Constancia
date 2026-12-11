@@ -896,10 +896,12 @@ class ConstanciaUiTest {
         openMaisDetalhes()
         expandFormRow("form_row_prazo")
         // "Sem prazo" em UMA linha: a altura do texto é a de uma linha
-        // (comparada com "+30 dias", do mesmo grupo de chips).
-        composeRule.onNodeWithText("Sem prazo").performScrollTo()
+        // (comparada com "+30 dias", do mesmo grupo de chips). O
+        // texto aparece 2x: valor da linha Prazo final (nó mesclado
+        // da linha) e o chip dentro da expansão — o chip é o 2º.
+        composeRule.onAllNodesWithText("Sem prazo")[1].performScrollTo()
         composeRule.waitForIdle()
-        val semPrazo = composeRule.onNodeWithText("Sem prazo")
+        val semPrazo = composeRule.onAllNodesWithText("Sem prazo")[1]
             .fetchSemanticsNode().boundsInRoot
         val mais30 = composeRule.onNodeWithText("+30 dias")
             .fetchSemanticsNode().boundsInRoot
