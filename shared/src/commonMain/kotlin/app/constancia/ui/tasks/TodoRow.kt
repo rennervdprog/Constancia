@@ -1,10 +1,12 @@
 package app.constancia.ui.tasks
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -20,8 +22,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Repeat
@@ -41,11 +45,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -101,7 +108,9 @@ fun TodoRow(
     onSubtaskToggle: (String, Boolean) -> Unit,
     onMoveToday: () -> Unit,
     onPostpone: () -> Unit,
-    onCyclePriority: () -> Unit,
+    // Organizado (2026-12-11): prioridade definida direto na linha
+    // expandida (antes o chip alternava em ciclo).
+    onSetPriority: (Int) -> Unit = {},
     onDelete: () -> Unit,
     onReschedule: (String) -> Unit,
     // R2.3 (Fase A): concluir registrando a conclusão como de ontem.
@@ -117,6 +126,12 @@ fun TodoRow(
     modifier: Modifier = Modifier,
 ) {
     var newSubText by remember { mutableStateOf("") }
+    // Organizado (2026-12-11): qual linha do detalhe está expandida
+    // ("lembretes"/"reagendar"/"prioridade"); null = todas recolhidas.
+    // Recolhe ao fechar o detalhe — cada abertura começa organizada.
+    var openDetailRow by remember(task.id, expanded) {
+        mutableStateOf<String?>(null)
+    }
     val scheme = MaterialTheme.colorScheme
     val extra = MaterialTheme.constanciaExtra
     val progress = subtaskProgress(task.subtasks)
@@ -603,125 +618,268 @@ fun TodoRow(
                         }
                     }
                 }
-                // Fase C (R6.1): a LISTA de lembretes é editável aqui,
-                // no detalhe da tarefa (relativos + horário fixo).
+                // Organizado (2026-12-11, variante aprovada na prévia):
+                // ações rápidas em dois botões claros + Lembretes,
+                // Reagendar e Prioridade como linhas com valor que
+                // expandem no lugar (padrão Linhas do formulário).
+                // Nenhuma ação muda — só a apresentação.
                 if (!task.done) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = "Lembretes",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    ReminderListEditor(
-                        specs = task.reminders.map {
-                            app.constancia.model.ReminderSpec(
-                                it.type, it.minuteOffset, it.atMillis,
-                            )
-                        },
-                        onChange = onSetReminders,
-                        absoluteDate = task.dueDate?.toLocalDate(),
-                        // Sem data, relativo nunca dispara: chips
-                        // inertes com aviso (auditoria 2026-10-30).
-                        relativeEnabled = task.dueDate != null,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (!task.done && !isDueToday) {
-                        TagAction(
-                            text = if (task.dueDate == null) {
-                                "Agendar p/ hoje"
-                            } else {
-                                "Mover p/ hoje"
-                            },
-                            onClick = onMoveToday,
-                        )
-                    }
-                    if (!task.done) {
-                        TagAction(
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        DetailQuickAction(
                             text = if (task.dueDate == null) {
                                 "Agendar p/ amanhã"
                             } else {
                                 "Adiar p/ amanhã"
                             },
+                            tag = "detail_adiar_amanha",
                             onClick = onPostpone,
+                            modifier = Modifier.weight(1f),
                         )
-                    }
-                    // R2.3: concluir com a data de conclusão de ontem.
-                    if (!task.done) {
-                        TagAction(
+                        // R2.3: concluir com a data de conclusão de ontem.
+                        DetailQuickAction(
                             text = "Concluir como de ontem",
+                            tag = "detail_concluir_ontem",
                             onClick = onCompleteYesterday,
+                            modifier = Modifier.weight(1f),
                         )
                     }
-                    // Item 1: chips de reagendamento rápido.
+                }
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(1.dp, extra.lineSoft, RoundedCornerShape(16.dp)),
+                ) {
                     if (!task.done) {
-                        RescheduleTarget.entries.forEach { target ->
-                            TagAction(
-                                text = rescheduleLabel(target),
-                                onClick = {
-                                    onReschedule(
-                                        rescheduleDate(target, today)
-                                            .toString(),
+                        // Fase C (R6.1): a LISTA de lembretes editável
+                        // (relativos + horário fixo), agora atrás da
+                        // linha com o resumo do estado atual.
+                        DetailRow(
+                            icon = Icons.Filled.Notifications,
+                            label = "Lembretes",
+                            value = app.constancia.domain
+                                .remindersSummary(task) ?: "Sem lembrete",
+                            valueActive = task.reminders.isNotEmpty(),
+                            expanded = openDetailRow == "lembretes",
+                            tag = "detail_row_lembretes",
+                            onClick = {
+                                openDetailRow =
+                                    if (openDetailRow == "lembretes") {
+                                        null
+                                    } else {
+                                        "lembretes"
+                                    }
+                            },
+                        ) {
+                            ReminderListEditor(
+                                specs = task.reminders.map {
+                                    app.constancia.model.ReminderSpec(
+                                        it.type, it.minuteOffset, it.atMillis,
                                     )
                                 },
+                                onChange = onSetReminders,
+                                absoluteDate = task.dueDate?.toLocalDate(),
+                                // Sem data, relativo nunca dispara:
+                                // chips inertes com aviso.
+                                relativeEnabled = task.dueDate != null,
                             )
                         }
-                        // R5.1: chips relativos à DATA DA TAREFA.
-                        val taskDate = task.dueDate?.toLocalDate()
-                        if (taskDate != null) {
-                            TagAction(
-                                text = "+3 dias da data",
-                                onClick = {
-                                    onReschedule(
-                                        rescheduleDateFrom(
-                                            RescheduleTarget.PLUS_3_DAYS,
-                                            taskDate,
-                                        ).toString(),
-                                    )
-                                },
+                        DetailDivider()
+                        DetailRow(
+                            icon = Icons.Filled.CalendarMonth,
+                            label = "Reagendar",
+                            value = task.dueDate?.let {
+                                dueDateLabel(it.toLocalDate(), today)
+                            } ?: "Sem data",
+                            valueActive = task.dueDate != null &&
+                                !isDueToday,
+                            expanded = openDetailRow == "reagendar",
+                            tag = "detail_row_reagendar",
+                            onClick = {
+                                openDetailRow =
+                                    if (openDetailRow == "reagendar") {
+                                        null
+                                    } else {
+                                        "reagendar"
+                                    }
+                            },
+                        ) {
+                            Text(
+                                text = "A partir de hoje",
+                                style = MaterialTheme.typography.labelLarge
+                                    .copy(fontSize = 12.sp),
+                                color = scheme.onSurfaceVariant,
                             )
-                            TagAction(
-                                text = "+1 semana da data",
-                                onClick = {
-                                    onReschedule(
-                                        rescheduleDateFrom(
-                                            RescheduleTarget.PLUS_1_WEEK,
-                                            taskDate,
-                                        ).toString(),
+                            FlowRow(
+                                horizontalArrangement =
+                                    Arrangement.spacedBy(8.dp),
+                                verticalArrangement =
+                                    Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (!isDueToday) {
+                                    TagAction(
+                                        text = if (task.dueDate == null) {
+                                            "Agendar p/ hoje"
+                                        } else {
+                                            "Mover p/ hoje"
+                                        },
+                                        onClick = onMoveToday,
                                     )
-                                },
-                            )
-                            TagAction(
-                                text = "+1 mês da data",
-                                onClick = {
-                                    onReschedule(
-                                        rescheduleDateFrom(
-                                            RescheduleTarget.NEXT_MONTH,
-                                            taskDate,
-                                        ).toString(),
+                                }
+                                // Item 1: reagendamento rápido.
+                                RescheduleTarget.entries.forEach { target ->
+                                    TagAction(
+                                        text = rescheduleLabel(target),
+                                        onClick = {
+                                            onReschedule(
+                                                rescheduleDate(target, today)
+                                                    .toString(),
+                                            )
+                                        },
                                     )
-                                },
-                            )
+                                }
+                            }
+                            // R5.1: relativos à DATA DA TAREFA.
+                            val taskDate = task.dueDate?.toLocalDate()
+                            if (taskDate != null) {
+                                Text(
+                                    text = "A partir da data da tarefa",
+                                    style = MaterialTheme.typography
+                                        .labelLarge.copy(fontSize = 12.sp),
+                                    color = scheme.onSurfaceVariant,
+                                )
+                                FlowRow(
+                                    horizontalArrangement =
+                                        Arrangement.spacedBy(8.dp),
+                                    verticalArrangement =
+                                        Arrangement.spacedBy(8.dp),
+                                ) {
+                                    TagAction(
+                                        text = "+3 dias da data",
+                                        onClick = {
+                                            onReschedule(
+                                                rescheduleDateFrom(
+                                                    RescheduleTarget
+                                                        .PLUS_3_DAYS,
+                                                    taskDate,
+                                                ).toString(),
+                                            )
+                                        },
+                                    )
+                                    TagAction(
+                                        text = "+1 semana da data",
+                                        onClick = {
+                                            onReschedule(
+                                                rescheduleDateFrom(
+                                                    RescheduleTarget
+                                                        .PLUS_1_WEEK,
+                                                    taskDate,
+                                                ).toString(),
+                                            )
+                                        },
+                                    )
+                                    TagAction(
+                                        text = "+1 mês da data",
+                                        onClick = {
+                                            onReschedule(
+                                                rescheduleDateFrom(
+                                                    RescheduleTarget
+                                                        .NEXT_MONTH,
+                                                    taskDate,
+                                                ).toString(),
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        DetailDivider()
+                    }
+                    DetailRow(
+                        icon = Icons.Filled.Flag,
+                        label = "Prioridade",
+                        value = prioName(task.priority),
+                        valueActive = task.priority != 2,
+                        expanded = openDetailRow == "prioridade",
+                        tag = "detail_row_prioridade",
+                        onClick = {
+                            openDetailRow =
+                                if (openDetailRow == "prioridade") {
+                                    null
+                                } else {
+                                    "prioridade"
+                                }
+                        },
+                    ) {
+                        FlowRow(
+                            horizontalArrangement =
+                                Arrangement.spacedBy(8.dp),
+                            verticalArrangement =
+                                Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf(3, 2, 1).forEach { priority ->
+                                PickChip(
+                                    prioName(priority),
+                                    task.priority == priority,
+                                ) { onSetPriority(priority) }
+                            }
                         }
                     }
-                    TagAction(
-                        text = "Prioridade: " + prioName(task.priority),
-                        onClick = onCyclePriority,
-                    )
-                    TagAction(
-                        text = "Editar",
-                        onClick = onEdit,
-                    )
-                    TagAction(
-                        text = "Excluir",
-                        onClick = onDelete,
-                        danger = true,
-                    )
+                }
+                // Rodapé do detalhe: Editar claro + Excluir discreto,
+                // sempre acima da navegação flutuante ao rolar até o fim.
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier.weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(scheme.surfaceVariant)
+                            .border(
+                                1.dp, scheme.outline,
+                                RoundedCornerShape(12.dp),
+                            )
+                            .testTag("detail_editar")
+                            .clickable(onClick = onEdit)
+                            .padding(vertical = 11.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Editar",
+                            style = MaterialTheme.typography.labelLarge
+                                .copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                            color = extra.ink2,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(extra.redSoft)
+                            .testTag("detail_excluir")
+                            .clickable(onClick = onDelete)
+                            .padding(horizontal = 18.dp, vertical = 11.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Excluir",
+                            style = MaterialTheme.typography.labelLarge
+                                .copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                            color = extra.red,
+                        )
+                    }
                 }
             }
         }
@@ -805,10 +963,8 @@ fun TodoRowWithActions(
             val next = app.constancia.domain.postponeTarget(task.dueDate, today)
             scope.launch { deps.tasks.setDueDate(task.id, next.toString()) }
         },
-        onCyclePriority = {
-            scope.launch {
-                deps.tasks.setPriority(task.id, app.constancia.domain.cyclePriority(task.priority))
-            }
+        onSetPriority = { priority ->
+            scope.launch { deps.tasks.setPriority(task.id, priority) }
         },
         onDelete = {
             scope.launch { deps.tasks.delete(task.id) }
@@ -866,6 +1022,137 @@ private fun TagAction(
             text = text,
             style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
             color = if (danger) extra.red else extra.ink2,
+        )
+    }
+}
+
+/**
+ * Linha de ajuste do detalhe expandido (Organizado, 2026-12-11):
+ * mesmo padrão Linhas do formulário — ícone, rótulo, valor atual e
+ * chevron; tocar expande as opções no lugar. Valor fora do padrão
+ * ganha destaque em roxo.
+ */
+@Composable
+private fun DetailRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    valueActive: Boolean,
+    expanded: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .testTag(tag)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.size(30.dp)
+                    .background(scheme.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (valueActive) {
+                    FontWeight.SemiBold
+                } else {
+                    FontWeight.Normal
+                },
+                color = if (valueActive) {
+                    scheme.primary
+                } else {
+                    scheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.padding(start = 12.dp).weight(1f),
+            )
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                Icons.Filled.ExpandMore,
+                contentDescription = if (expanded) {
+                    "Recolher $label"
+                } else {
+                    "Expandir $label"
+                },
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+                    .rotate(if (expanded) 180f else 0f),
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(
+                    start = 12.dp, end = 12.dp, bottom = 12.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailDivider() {
+    Box(
+        modifier = Modifier.fillMaxWidth()
+            .padding(start = 54.dp)
+            .height(1.dp)
+            .background(MaterialTheme.constanciaExtra.lineSoft),
+    )
+}
+
+/** Botão de ação rápida do detalhe (Adiar p/ amanhã, Concluir ontem). */
+@Composable
+private fun DetailQuickAction(
+    text: String,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = MaterialTheme.constanciaExtra
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(scheme.surfaceVariant)
+            .border(1.dp, scheme.outline, RoundedCornerShape(12.dp))
+            .testTag(tag)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = extra.ink2,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
         )
     }
 }
