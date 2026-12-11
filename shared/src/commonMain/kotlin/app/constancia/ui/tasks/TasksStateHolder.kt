@@ -64,7 +64,7 @@ internal enum class QuickDue { DEFAULT, TODAY, TOMORROW, NODATE }
  * A lógica pura continua em TaskLogic.kt, intocada.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class TasksStateHolder(
+internal class TasksStateHolder(
     private val deps: AppDeps,
     private val scope: CoroutineScope,
     private val onOpenPaywall: () -> Unit,
