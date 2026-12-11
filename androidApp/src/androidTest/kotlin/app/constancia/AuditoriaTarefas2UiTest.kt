@@ -1,8 +1,11 @@
 package app.constancia
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -239,6 +243,43 @@ class AuditoriaTarefas2UiTest {
         }
     }
 
+    /**
+     * Fecha o teclado pelo InputMethodManager (nunca pressBack cego:
+     * sem teclado aberto o back fecharia a Activity/folha). Sem
+     * teclado aberto é no-op. Mesmo helper das auditorias 1.
+     */
+    private fun hideKeyboard() {
+        val activity = resumedActivity()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val imm = activity.getSystemService(
+                Context.INPUT_METHOD_SERVICE,
+            ) as android.view.inputmethod.InputMethodManager
+            imm.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+        }
+        composeRule.waitForIdle()
+        try { Thread.sleep(300) } catch (_: InterruptedException) { }
+    }
+
+    /**
+     * Clica (semântica) no contêiner clicável cujo descendente é o
+     * texto dado, nas folhas de vista salva/modelos. Essas folhas
+     * NÃO usam skipPartiallyExpanded (diferente da de ajustes):
+     * abrem meio expandidas, o conteúdo alto nasce abaixo da dobra
+     * física e o performScrollTo só garante visibilidade dentro do
+     * viewport de rolagem — o centro do chip/botão pode ficar fora
+     * da tela (ou atrás do teclado) e o performClick por coordenada
+     * não acerta nada. Semântica em vez de coordenada, como no
+     * clickBoxWithText da AuditoriaHabitos1: o handler real do
+     * clicável roda, e botão desabilitado nem expõe OnClick.
+     */
+    private fun clickSheetText(text: String) {
+        composeRule.onNode(
+            hasClickAction() and hasAnyDescendant(hasText(text)),
+            useUnmergedTree = true,
+        ).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
     /** Activity atualmente RESUMED (a regra é createComposeRule, sem .activity). */
     private fun resumedActivity(): android.app.Activity {
         var found: android.app.Activity? = null
@@ -389,21 +430,29 @@ class AuditoriaTarefas2UiTest {
     }
 
     /**
-     * Toca no texto [action] mais próximo (vertical) do texto-âncora
+     * Clica (semântica, ver clickSheetText) no contêiner clicável de
+     * texto [action] mais próximo (vertical) do texto-âncora
      * [anchor] — para botões repetidos das folhas ("Criar tarefas",
-     * "Excluir", chip "Casa"), onde o índice puro é frágil.
+     * "Excluir", chip "Casa"), onde o índice puro é frágil. A folha
+     * de modelos abre meio expandida: por coordenada o toque cai
+     * fora da tela; as distâncias valem no espaço da coluna mesmo
+     * com o item abaixo da dobra (verticalScroll compõe tudo).
      */
     private fun tapTextNearText(anchor: String, action: String) {
-        composeRule.onNodeWithText(anchor).performScrollTo()
         composeRule.waitForIdle()
         val anchorY = composeRule.onAllNodesWithText(anchor)
             .fetchSemanticsNodes().first().boundsInRoot.center.y
-        val actions = composeRule.onAllNodesWithText(action)
-            .fetchSemanticsNodes()
+        val actions = composeRule.onAllNodes(
+            hasClickAction() and hasAnyDescendant(hasText(action)),
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes()
         val index = actions.indices.minByOrNull {
             kotlin.math.abs(actions[it].boundsInRoot.center.y - anchorY)
         } ?: error("não achei '$action' perto de '$anchor'")
-        composeRule.onAllNodesWithText(action)[index].performClick()
+        composeRule.onAllNodes(
+            hasClickAction() and hasAnyDescendant(hasText(action)),
+            useUnmergedTree = true,
+        )[index].performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
     }
 
@@ -420,15 +469,24 @@ class AuditoriaTarefas2UiTest {
         )
     }
 
-    /** Contador dentro do chip de visão (nó de texto filho do chip). */
+    /**
+     * Contador dentro do chip de visão (nó de texto filho do chip).
+     * Árvore NÃO mesclada: o ViewSegment é uma Row clicável, e o
+     * clickable funde rótulo+contador no nó do próprio chip — na
+     * árvore mesclada não existe filho com o número, então
+     * hasAnyAncestor(tag) + hasText nunca casa e a espera estoura
+     * mesmo com o contador certo na tela.
+     */
     private fun assertViewCount(tag: String, expected: Int) {
         composeRule.waitUntil(timeoutMillis = 8000) {
             composeRule.onAllNodes(
                 hasAnyAncestor(hasTestTag(tag)) and hasText(expected.toString()),
+                useUnmergedTree = true,
             ).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNode(
             hasAnyAncestor(hasTestTag(tag)) and hasText(expected.toString()),
+            useUnmergedTree = true,
         ).assertExists()
     }
 
@@ -862,9 +920,12 @@ class AuditoriaTarefas2UiTest {
             !nodesWith("Ajustes da lista")
         }
         composeRule.waitForIdle()
-        // Chips primeiro (teclado ainda fechado), nome por último.
-        composeRule.onNodeWithText("P1 alta").performScrollTo().performClick()
-        composeRule.onNodeWithText("Atrasadas").performScrollTo().performClick()
+        // Chips e salvar por semântica (clickSheetText): a folha
+        // abre meio expandida e esses itens nascem abaixo da dobra
+        // física — por coordenada o toque não acerta. Chips
+        // primeiro (teclado ainda fechado), nome por último.
+        clickSheetText("P1 alta")
+        clickSheetText("Atrasadas")
         // Campo do nome não tem tag: entre os campos editáveis, o da
         // folha é o mais baixo na tela (a captura rápida fica no topo).
         val fields = composeRule.onAllNodes(hasSetTextAction())
@@ -874,11 +935,25 @@ class AuditoriaTarefas2UiTest {
         } ?: error("campo de nome da vista não encontrado")
         composeRule.onAllNodes(hasSetTextAction())[nameIndex]
             .performTextInput("Urgentes")
-        composeRule.onNodeWithText("Salvar vista")
-            .performScrollTo().performClick()
-        // Chip na barra + título da seção = 2 nós "Urgentes"; dentro,
-        // só a atrasada P1.
-        composeRule.waitUntil(timeoutMillis = 8000) { countText("Urgentes") >= 2 }
+        clickSheetText("Salvar vista")
+        // Salvar fecha a folha e já aplica a vista; o teclado do
+        // campo de nome não pode ficar sobre a lista.
+        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWith("Nova vista") }
+        hideKeyboard()
+        // A vista gravada carrega os filtros escolhidos (prova de
+        // que os chips registraram, não só de que o nome salvou).
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            runBlocking { deps.tasks.savedViewsFlow().first() }.any {
+                it.name == "Urgentes" && it.priority == 1 &&
+                    it.period == "overdue"
+            }
+        }
+        // Chip na barra de vistas (no topo da lista) e, dentro da
+        // vista aplicada, só a atrasada P1. Chip e título da seção
+        // não são exigidos compostos ao mesmo tempo: o título pode
+        // nascer abaixo da dobra da LazyColumn.
+        scrollTasksTop()
+        composeRule.waitUntil(timeoutMillis = 8000) { countText("Urgentes") >= 1 }
         awaitText("Urgente atrasada", "tasks_list")
         org.junit.Assert.assertFalse(nodesWith("Normal hoje"))
 
@@ -944,8 +1019,9 @@ class AuditoriaTarefas2UiTest {
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Salvar 2 tarefas como modelo")
         }
-        composeRule.onNodeWithText("Salvar 2 tarefas como modelo")
-            .performScrollTo().performClick()
+        // Botão no fim da folha meio expandida: semântica, não
+        // coordenada (ver clickSheetText).
+        clickSheetText("Salvar 2 tarefas como modelo")
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Lista de Casa")
         }
@@ -1072,7 +1148,9 @@ class AuditoriaTarefas2UiTest {
             "Não cabe", displayTextOf("tasks_quick_input"),
         )
 
-        // FAB no teto: paywall em vez do formulário.
+        // FAB no teto: paywall em vez do formulário. O teclado da
+        // captura rápida cobre o rodapé onde o FAB mora.
+        hideKeyboard()
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("create_task") }
         composeRule.onNodeWithTag("create_task").performClick()
