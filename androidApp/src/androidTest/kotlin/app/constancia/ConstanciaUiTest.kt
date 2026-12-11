@@ -153,6 +153,14 @@ class ConstanciaUiTest {
     private fun nodesWithTag(tag: String) =
         composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
+    /** Linhas (2026-12-11): expande uma linha do formulário de tarefa. */
+    private fun expandFormRow(tag: String) {
+        composeRule.onNodeWithTag(tag).performScrollTo().performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun openMaisDetalhes() = expandFormRow("form_mais_detalhes")
+
     /** Rola uma LazyColumn para cima com gesto no próprio nó da lista. */
     private fun swipeList(listTag: String, times: Int = 1) {
         repeat(times) {
@@ -492,10 +500,12 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.onNodeWithTag("create_task").performClick()
         composeRule.onNodeWithTag("task_name_field").performTextInput("Revisar relatório")
+        openMaisDetalhes()
+        expandFormRow("form_row_subtarefas")
         composeRule.onNodeWithTag("task_sub_input").performTextInput("Coletar dados")
         composeRule.onNodeWithTag("task_sub_add").performClick()
         shot("06_form_tarefa")
-        composeRule.onNodeWithTag("task_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("task_save").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Revisar relatório") }
         shot("06_tarefa_criada")
     }
@@ -509,6 +519,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("create_task").performClick()
         composeRule.onNodeWithTag("task_name_field")
             .performTextInput("Reunião com cliente")
+        expandFormRow("form_row_quando")
         // T1: digitar 15:14 — o print 37 mostra o segmento em Tarde.
         composeRule.onNodeWithTag("task_time_field").performScrollTo()
             .performTextInput("1514")
@@ -526,7 +537,7 @@ class ConstanciaUiTest {
             composeRule.onAllNodesWithText("data atual da tarefa")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("task_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("task_save").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Reunião com cliente")
         }
@@ -559,6 +570,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("create_task").performClick()
         composeRule.onNodeWithTag("task_name_field")
             .performTextInput("Tarefa hora errada")
+        expandFormRow("form_row_quando")
         composeRule.onNodeWithTag("task_time_field").performScrollTo()
             .performTextInput("2961")
         composeRule.waitUntil(timeoutMillis = 8000) {
@@ -566,14 +578,14 @@ class ConstanciaUiTest {
         }
         runCatching { device.pressBack() }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("task_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("task_save").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) {
             composeRule.onAllNodesWithText("Horário inválido", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
         // A folha continua aberta e a tarefa não foi criada.
         composeRule.onNodeWithTag("task_name_field").assertExists()
-        composeRule.onNodeWithText("Cancelar").performScrollTo().performClick()
+        composeRule.onNodeWithText("Cancelar").performClick()
         composeRule.waitForIdle()
         org.junit.Assert.assertFalse(nodesWith("Tarefa hora errada"))
     }
@@ -592,9 +604,11 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.onNodeWithTag("create_task").performClick()
         composeRule.onNodeWithTag("task_name_field").performTextInput("Tarefa auditada")
+        openMaisDetalhes()
+        expandFormRow("form_row_subtarefas")
         composeRule.onNodeWithTag("task_sub_input").performTextInput("Passo novo")
         composeRule.onNodeWithTag("task_sub_add").performClick()
-        composeRule.onNodeWithTag("task_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("task_save").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Tarefa auditada") }
         // Sem pressBack aqui: depois do salvar o formulário a folha
         // já fechou e o teclado já sumiu — o back fecharia a
@@ -616,6 +630,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("create_task").performClick()
         composeRule.onNodeWithTag("task_name_field")
             .performTextInput("Tarefa do relógio")
+        expandFormRow("form_row_quando")
         composeRule.onNodeWithTag("task_time_pick")
             .performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 8000) {
@@ -627,7 +642,7 @@ class ConstanciaUiTest {
             displayTextOf("task_time_field")
                 .matches(Regex("\\d{2}:\\d{2}"))
         }
-        composeRule.onNodeWithTag("task_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("task_save").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Tarefa do relógio")
         }
@@ -864,6 +879,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.onNodeWithTag("create_task").performClick()
         composeRule.onNodeWithTag("task_name_field").performTextInput("Ligar para o cliente")
+        expandFormRow("form_row_quando")
         // Digitar só números formata sozinho: 930 -> "09:30".
         composeRule.onNodeWithTag("task_time_field").performScrollTo()
             .performTextInput("930")
@@ -876,6 +892,9 @@ class ConstanciaUiTest {
         }
         runCatching { device.pressBack() } // fecha o teclado virtual
         composeRule.waitForIdle()
+        // Prazo final mora em Mais detalhes -> Prazo final.
+        openMaisDetalhes()
+        expandFormRow("form_row_prazo")
         // "Sem prazo" em UMA linha: a altura do texto é a de uma linha
         // (comparada com "+30 dias", do mesmo grupo de chips).
         composeRule.onNodeWithText("Sem prazo").performScrollTo()
@@ -1116,6 +1135,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("create_task").performClick()
         composeRule.onNodeWithTag("task_name_field")
             .performTextInput("Revisar contrato")
+        expandFormRow("form_row_quando")
         composeRule.onNodeWithTag("task_time_field").performScrollTo()
             .performClick()
         composeRule.waitForIdle()
@@ -1380,12 +1400,13 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("create_task").performClick()
         composeRule.onNodeWithTag("task_name_field")
             .performTextInput("Ligar para o banco")
+        expandFormRow("form_row_quando")
         composeRule.onNodeWithTag("task_time_field").performScrollTo()
             .performTextInput("0001")
         composeRule.waitUntil(timeoutMillis = 8000) {
             displayTextOf("task_time_field") == "00:01"
         }
-        composeRule.onNodeWithTag("task_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("task_save").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Ligar para o banco")
         }
@@ -1590,6 +1611,8 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("create_task").performClick()
         composeRule.onNodeWithTag("task_name_field")
             .performTextInput("Tarefa alarme")
+        openMaisDetalhes()
+        expandFormRow("form_row_lembretes")
         composeRule.onNodeWithTag("reminder_abs_time_field")
             .performScrollTo().performTextInput(targetDigits)
         composeRule.waitUntil(timeoutMillis = 8000) {
@@ -1597,8 +1620,7 @@ class ConstanciaUiTest {
         }
         composeRule.onNodeWithText("Adicionar horário fixo").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("task_save").performScrollTo()
-            .performClick()
+        composeRule.onNodeWithTag("task_save").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Tarefa alarme")
         }
@@ -2568,7 +2590,63 @@ class ConstanciaUiTest {
         }
         composeRule.waitForIdle()
     }
+    @Test
+    fun roteiro50_novaTarefa_linhasEssenciaisEMaisDetalhes() {
+        // Linhas (2026-12-11, variante aprovada na prévia): título +
+        // 3 linhas essenciais + "Mais detalhes" recolhido, salvar
+        // fixo no rodapé. Expandir Quando e trocar para Amanhã
+        // atualiza o valor da linha; Mais detalhes abre as linhas
+        // restantes; criar pelo botão fixo.
+        composeRule.onNodeWithTag("tab_TAREFAS").performClick()
+        composeRule.onNodeWithTag("fab_create").performClick()
+        composeRule.onNodeWithTag("create_task").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("task_name_field")
+        }
+        composeRule.onNodeWithTag("form_row_quando").assertExists()
+        composeRule.onNodeWithTag("form_row_lista").assertExists()
+        composeRule.onNodeWithTag("form_row_prioridade").assertExists()
+        composeRule.onNodeWithTag("form_mais_detalhes").assertExists()
+        // Recolhido de verdade: nada de dentro existe ainda.
+        org.junit.Assert.assertFalse(nodesWithTag("form_row_repetir"))
+        org.junit.Assert.assertFalse(nodesWithTag("task_sub_input"))
+        // Salvar fixo no rodapé, visível sem rolar.
+        composeRule.onNodeWithTag("task_save").assertIsDisplayed()
+        shot("86_linhas_essenciais")
+        composeRule.onNodeWithTag("task_name_field")
+            .performTextInput("Tarefa linhas")
+        // Expandir Quando e trocar para Amanhã.
+        expandFormRow("form_row_quando")
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("task_due_2")
+        }
+        shot("87_linhas_quando_expandido")
+        composeRule.onNodeWithTag("task_due_2").performScrollTo()
+            .performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            composeRule.onAllNodesWithText("Amanhã ·", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        // Mais detalhes abre as linhas restantes.
+        openMaisDetalhes()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("form_row_repetir")
+        }
+        composeRule.onNodeWithTag("form_row_lembretes").assertExists()
+        shot("88_linhas_mais_detalhes")
+        // Criar pelo botão fixo do rodapé.
+        composeRule.onNodeWithTag("task_save").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            !nodesWithTag("task_name_field")
+        }
+        // Vence amanhã: aparece na visão Próximos.
+        composeRule.onNodeWithTag("view_chip_PROXIMOS").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Tarefa linhas")
+        }
+    }
 }
+
 
 /**
  * Fase F (Comercial) — o paywall SEM loja de verdade (emulador de CI:
