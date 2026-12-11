@@ -772,10 +772,11 @@ class ConstanciaUiTest {
     fun habitos_mostraTilesEMapaDeCalor() {
         createHabit("Meditar")
         composeRule.onNodeWithTag("tab_HABITOS").performClick()
-        composeRule.onNodeWithText("hábitos ativos").assertIsDisplayed()
-        // Redesenho 2026-11-01: o mapa mora nos detalhes do cartão.
-        // Rola até o "Detalhes" ser composto, expande e confere o
-        // histórico com a legenda nova.
+        // Enxuta (2026-12-11): estatísticas na faixa de uma linha.
+        composeRule.onNodeWithText("1 hábito ativo").assertIsDisplayed()
+        // O mapa mora nos detalhes do cartão, dentro da linha
+        // recolhida "Mapa de constância". Rola até o "Detalhes" ser
+        // composto, expande, abre a linha e confere o histórico.
         var tries = 0
         while (!nodesWith("Detalhes") && tries < 6) {
             swipeList("habits_list")
@@ -786,6 +787,13 @@ class ConstanciaUiTest {
         device.swipe(160, 470, 160, 360, 12)
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Detalhes").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Mapa de constância")
+        }
+        // Recolhido de verdade: o mapa só aparece ao abrir a linha.
+        org.junit.Assert.assertFalse(nodesWith("Seu histórico"))
+        composeRule.onNodeWithText("Mapa de constância")
+            .performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Seu histórico")
         }
@@ -877,7 +885,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 8000) { !nodesWithTag("habit_name_field") }
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Beber água gelada") }
-        composeRule.onNodeWithText("hábitos ativos").assertIsDisplayed()
+        composeRule.onNodeWithText("1 hábito ativo").assertIsDisplayed()
         shot("11_habito_editado")
     }
 
@@ -1301,7 +1309,10 @@ class ConstanciaUiTest {
         // ações (ciclo, diário, lembretes) moram nos detalhes.
         createHabit("Meditar")
         composeRule.onNodeWithTag("tab_HABITOS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("semana atual") }
+        // Enxuta: bolinhas da semana menores na linha de apoio.
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("habit_week_dots")
+        }
         shot("47_habitos_compacto")
         // Expande e confere o histórico legível + as linhas de ação.
         var tries = 0
@@ -1312,11 +1323,19 @@ class ConstanciaUiTest {
         device.swipe(160, 470, 160, 360, 12)
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Detalhes").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Seu histórico") }
-        composeRule.onNodeWithText("não feito").assertExists()
+        // Enxuta: detalhes como linhas recolhidas com valor; o mapa
+        // só aparece ao abrir a linha dele.
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Mapa de constância")
+        }
+        org.junit.Assert.assertFalse(nodesWith("Seu histórico"))
         composeRule.onNodeWithText("Ciclo").assertExists()
         composeRule.onNodeWithText("sem ciclo ativo").assertExists()
         composeRule.onNodeWithText("Lembretes").assertExists()
+        composeRule.onNodeWithText("Mapa de constância")
+            .performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Seu histórico") }
+        composeRule.onNodeWithText("não feito").assertExists()
         shot("48_habitos_detalhes")
         // Recolher esconde o histórico de novo.
         composeRule.onNodeWithText("Recolher").performScrollTo().performClick()
@@ -2807,6 +2826,75 @@ class ConstanciaUiTest {
             nodesWithTag("mais_sync")
         }
         composeRule.onNodeWithTag("mais_onboarding").assertExists()
+    }
+
+    @Test
+    fun roteiro53_habitosEnxuta_faixaCartaoEDetalhesEmLinhas() {
+        // Enxuta (2026-12-11, variante aprovada na prévia): faixa de
+        // estatísticas de uma linha, cartão mais baixo com linha de
+        // apoio e detalhes como linhas recolhidas com valor; Criar
+        // logo depois dos ativos e Arquivados recolhível no fim.
+        val todayYmd = java.time.LocalDate.now().toString()
+        runBlocking {
+            val h1 = app.constancia.model.Habit(
+                id = "enxuta-meditar",
+                name = "Meditar",
+                icon = "check",
+                color = 0L,
+                goalType = app.constancia.model.GoalType.BINARY,
+                targetQuantity = 1.0,
+                quantityUnit = "",
+                frequencyType = app.constancia.model.FrequencyType.DAILY,
+                daysOfWeek = emptyList(),
+                weeklyTarget = 3,
+                session = app.constancia.model.Session.MANHA,
+                reminderEnabled = false,
+                reminderTime = "",
+                paused = false,
+                createdAt = "2026-01-01T12:00:00Z",
+                sortOrder = 0,
+            )
+            val h2 = h1.copy(id = "enxuta-correr", name = "Correr", sortOrder = 1)
+            deps.habits.save(h1)
+            deps.habits.save(h2)
+            deps.habits.archive("enxuta-correr")
+            deps.checkins.toggle("enxuta-meditar", todayYmd)
+        }
+        composeRule.onNodeWithTag("tab_HABITOS").performClick()
+        // Faixa de uma linha: sequência, ativos e conclusão.
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("habits_stats")
+        }
+        org.junit.Assert.assertTrue(nodesWith("1 dia"))
+        org.junit.Assert.assertTrue(nodesWith("1 hábito ativo"))
+        // Cartão enxuto: linha de apoio com sequência e bolinhas.
+        org.junit.Assert.assertTrue(nodesWith("1 dia de sequência"))
+        org.junit.Assert.assertTrue(nodesWithTag("habit_week_dots"))
+        shot("94_habitos_enxuta_topo")
+        // Detalhes: linhas recolhidas com valor; mapa fechado de verdade.
+        tapTagAtCenter("habit_details_enxuta-meditar")
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Mapa de constância")
+        }
+        org.junit.Assert.assertFalse(nodesWith("Seu histórico"))
+        org.junit.Assert.assertTrue(nodesWith("sem ciclo ativo"))
+        org.junit.Assert.assertTrue(nodesWith("nenhuma nota hoje"))
+        org.junit.Assert.assertTrue(nodesWith("sem lembrete"))
+        // Expandir Ciclo mostra a ação de começar.
+        tapTagAtCenter("habit_row_ciclo_enxuta-meditar")
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Iniciar ciclo")
+        }
+        shot("95_habitos_detalhes_linhas")
+        // Criar logo depois dos ativos; Arquivados recolhido no fim.
+        awaitTextReal("Criar novo hábito")
+        awaitTextReal("Arquivados (1)")
+        org.junit.Assert.assertFalse(nodesWith("Restaurar"))
+        tapTagAtCenter("habits_archived_toggle")
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Restaurar")
+        }
+        org.junit.Assert.assertTrue(nodesWith("Correr"))
     }
 }
 
