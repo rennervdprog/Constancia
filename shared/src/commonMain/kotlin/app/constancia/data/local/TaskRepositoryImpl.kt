@@ -881,6 +881,10 @@ class TaskRepositoryImpl(
                 title = task.title,
                 note = task.note,
                 project = task.project,
+                // Auditoria 2026-12-11: a próxima ocorrência perdia a
+                // lista personalizada e renascia só na Entrada, sumindo
+                // do filtro da lista.
+                listId = task.listId,
                 priority = task.priority,
                 dueDate = nextYmd,
                 session = task.session,
@@ -905,33 +909,36 @@ class TaskRepositoryImpl(
     }
 
     /**
-     * Vínculo tarefa -> hábito (igual ao protótipo): concluir a tarefa com
-     * prazo hoje/ontem marca o hábito de hoje. Devolve como reverter o
-     * check-in (R2.2): a quantidade de hoje ANTES desta conclusão
-     * (null no pacote = não havia check-in; null no retorno = o hábito
-     * não foi tocado).
+     * Vínculo tarefa -> hábito: concluir a tarefa marca o hábito NO DIA
+     * DA CONCLUSÃO (é o que o formulário promete). Auditoria
+     * 2026-12-11: antes só marcava se o prazo fosse hoje/ontem e sempre
+     * no dia de hoje — tarefa sem data, futura ou atrasada antiga não
+     * marcava nada, e "Concluir como de ontem" marcava hoje. Devolve
+     * como reverter o check-in (R2.2): a quantidade daquele dia ANTES
+     * desta conclusão (null no pacote = não havia check-in; null no
+     * retorno = o hábito não foi tocado).
      */
     private suspend fun markLinkedHabit(task: TaskItem): HabitCheckinReversal? {
         val repo = checkins ?: return null
         val habitId = task.habitId ?: return null
-        val today = todayYmd()
-        val yesterday = today.toLocalDate().minus(DatePeriod(days = 1)).toYmd()
-        if (task.dueDate != today && task.dueDate != yesterday) return null
+        val completedOn = task.completedAt?.take(10)
+            ?.takeIf { runCatching { it.toLocalDate() }.isSuccess }
+            ?: todayYmd()
         val habitRow = withContext(Dispatchers.Default) {
             queries.selectHabitById(habitId).executeAsOneOrNull()
         } ?: return null
-        val current = repo.get(habitId, today)
+        val current = repo.get(habitId, completedOn)
         val isQuantity = habitRow.goal_type == GoalType.QUANTITY.name
         val target = habitRow.target_quantity
         val doneNow = current != null &&
             (if (isQuantity) current.quantity >= target else current.quantity >= 1.0)
         if (doneNow) return null
         if (current == null) {
-            repo.toggle(habitId, today, if (isQuantity) target else 1.0)
-            return HabitCheckinReversal(habitId, today, null)
+            repo.toggle(habitId, completedOn, if (isQuantity) target else 1.0)
+            return HabitCheckinReversal(habitId, completedOn, null)
         } else if (isQuantity) {
-            repo.setQuantity(habitId, today, target)
-            return HabitCheckinReversal(habitId, today, current.quantity)
+            repo.setQuantity(habitId, completedOn, target)
+            return HabitCheckinReversal(habitId, completedOn, current.quantity)
         }
         return null
     }
