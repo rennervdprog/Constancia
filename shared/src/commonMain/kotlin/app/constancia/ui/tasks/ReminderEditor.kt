@@ -135,7 +135,13 @@ fun ReminderListEditor(
 
         if (absoluteDate != null) {
             Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // FlowRow (Organizado, 2026-12-11): em telas estreitas o
+            // chip "Adicionar horário fixo" desce inteiro p/ a linha
+            // seguinte em vez de cortar o rótulo.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 TimeTextField(
                     value = absTimeText,
                     onValueChange = { value ->
@@ -155,7 +161,6 @@ fun ReminderListEditor(
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }
-                Spacer(Modifier.width(4.dp))
                 PickChip("Adicionar horário fixo", false) {
                     // Hora inválida agora AVISA (antes o toque morria
                     // em silêncio e parecia que o botão não funcionava).
