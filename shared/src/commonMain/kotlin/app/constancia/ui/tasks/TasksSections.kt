@@ -158,7 +158,6 @@ internal fun TaskRowItem(
             onSubtaskToggle = { _, _ -> },
             onMoveToday = {},
             onPostpone = {},
-            onCyclePriority = {},
             onDelete = {},
             onReschedule = {},
             actionsEnabled = false,
