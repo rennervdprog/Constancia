@@ -26,10 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Loop
@@ -96,7 +94,6 @@ import app.constancia.model.toLocalDate
 import app.constancia.model.todayYmd
 import app.constancia.theme.constanciaExtra
 import app.constancia.ui.common.SegmentedRow
-import app.constancia.ui.common.TileCard
 import app.constancia.ui.common.habitColorOf
 import app.constancia.ui.home.NewHabitSheet
 import app.constancia.ui.common.habitIcon
@@ -158,10 +155,11 @@ private fun weekTargetOf(habit: Habit): Int = when (habit.frequencyType) {
 }
 
 /**
- * Aba Hábitos (protótipo "Roxo Profundo" aprovado): título + frase da
- * marca, 4 KPIs em grade 2×2 com tiles de ícone, e o cartão por hábito
- * com a cor própria dele — sequência e meta da semana na goalbar e o
- * mapa de calor das últimas 18 semanas em células flexíveis.
+ * Aba Hábitos (Enxuta, aprovada 2026-12-11): título + frase da marca,
+ * estatísticas numa faixa de uma linha e o cartão por hábito com a
+ * cor própria dele — sequência, bolinhas da semana e meta numa linha
+ * de apoio; mapa, ciclo, diário e lembretes como linhas recolhidas
+ * dentro dos detalhes (padrão Linhas).
  */
 @Composable
 fun HabitsScreen(
@@ -182,6 +180,8 @@ fun HabitsScreen(
     // arquivar deixou de ser um caminho sem volta.
     val archived by deps.habits.archivedFlow().collectAsState(initial = emptyList())
     var archivedDeleteId by remember { mutableStateOf<String?>(null) }
+    // Enxuta (2026-12-11): arquivados comecam recolhidos.
+    var archivedExpanded by remember { mutableStateOf(false) }
     val statuses by deps.habits.todayStatusFlow().collectAsState(initial = emptyList())
     val checkins by deps.checkins.checkinsInRangeFlow(rangeFrom, today)
         .collectAsState(initial = emptyList())
@@ -194,14 +194,6 @@ fun HabitsScreen(
         .collectAsState(initial = emptyList())
 
     val statusByHabit = statuses.associateBy { it.habit.id }
-    // B3: "dias com check-in" conta só dias com conclusão — dia só
-    // de pulo não entra (mesma regra dos relatórios).
-    val checkinDays30 = checkins
-        .filter { it.status == CheckinStatus.DONE }
-        .map { it.date }
-        .filter { it >= todayDate.minus(DatePeriod(days = 29)).toString() }
-        .distinct()
-        .size
     val maxStreak = statuses.maxOfOrNull { it.currentStreak } ?: 0
     val completion = completionRateLast30(habits, checkins, todayDate)
     val activeCount = habits.count { !it.paused }
@@ -225,44 +217,65 @@ fun HabitsScreen(
                 Spacer(Modifier.height(6.dp))
             }
         }
+        // Enxuta (2026-12-11): as estatísticas viram uma faixa de
+        // uma linha — os mesmos números, sem os 4 cartões no topo.
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                KpiTile(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.Whatshot,
-                    tint = MaterialTheme.constanciaExtra.tintFlame,
-                    iconColor = MaterialTheme.colorScheme.secondary,
-                    value = maxStreak.toString() +
-                        if (maxStreak == 1) " dia" else " dias",
-                    label = "maior sequência atual",
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(
+                        1.dp,
+                        MaterialTheme.constanciaExtra.lineSoft,
+                        RoundedCornerShape(16.dp),
+                    )
+                    .testTag("habits_stats")
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.Whatshot,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = maxStreak.toString() +
+                            if (maxStreak == 1) " dia" else " dias",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        ),
+                        color = MaterialTheme.colorScheme.secondary,
+                        maxLines = 1,
+                    )
+                }
+                Text(
+                    text = activeCount.toString() +
+                        if (activeCount == 1) {
+                            " hábito ativo"
+                        } else {
+                            " hábitos ativos"
+                        },
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    maxLines = 1,
                 )
-                KpiTile(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.CheckCircle,
-                    tint = MaterialTheme.constanciaExtra.tintGreen,
-                    iconColor = MaterialTheme.constanciaExtra.greenStrong,
-                    value = activeCount.toString(),
-                    label = "hábitos ativos",
-                )
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                KpiTile(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.CalendarMonth,
-                    tint = MaterialTheme.constanciaExtra.tintAqua,
-                    iconColor = MaterialTheme.constanciaExtra.aquaColor,
-                    value = checkinDays30.toString() + " dias",
-                    label = "dias com check-in · 30 dias",
-                )
-                KpiTile(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.BarChart,
-                    tint = MaterialTheme.constanciaExtra.tintBlue,
-                    iconColor = MaterialTheme.constanciaExtra.blueColor,
-                    value = (completion * 100).toInt().toString() + "%",
-                    label = "conclusão · últimos 30 dias",
+                Text(
+                    text = (completion * 100).toInt().toString() +
+                        "% em 30 dias",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                 )
             }
         }
@@ -379,14 +392,71 @@ fun HabitsScreen(
             }
         }
 
-        if (archived.isNotEmpty()) {
-            item {
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .border(
+                        1.5.dp,
+                        MaterialTheme.colorScheme.outline,
+                        RoundedCornerShape(15.dp),
+                    )
+                    .clickable(onClick = onCreateHabit)
+                    .padding(vertical = 13.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = null,
+                    tint = MaterialTheme.constanciaExtra.ink2,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "Arquivados (" + archived.size + ")",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                    text = "Criar novo hábito",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    color = MaterialTheme.constanciaExtra.ink2,
                 )
             }
+        }
+
+        // Enxuta: arquivados recolhíveis no fim (começam fechados).
+        if (archived.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { archivedExpanded = !archivedExpanded }
+                        .testTag("habits_archived_toggle")
+                        .padding(top = 10.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Arquivados (" + archived.size + ")",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        if (archivedExpanded) {
+                            Icons.Filled.ExpandLess
+                        } else {
+                            Icons.Filled.ExpandMore
+                        },
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            if (archivedExpanded) {
             items(archived, key = { "arch-" + it.id }) { habit ->
                 Row(
                     modifier = Modifier
@@ -433,40 +503,6 @@ fun HabitsScreen(
                     )
                 }
             }
-        }
-
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .border(
-                        1.5.dp,
-                        MaterialTheme.colorScheme.outline,
-                        RoundedCornerShape(15.dp),
-                    )
-                    .clickable(onClick = onCreateHabit)
-                    .padding(vertical = 13.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Filled.Add,
-                    contentDescription = null,
-                    tint = MaterialTheme.constanciaExtra.ink2,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "Criar novo hábito",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    ),
-                    color = MaterialTheme.constanciaExtra.ink2,
-                )
             }
         }
     }
@@ -507,49 +543,6 @@ fun HabitsScreen(
                     Text("Cancelar")
                 }
             },
-        )
-    }
-}
-
-/** KPI da aba Hábitos (.kpi do protótipo): tile de ícone suave 34dp,
- *  valor Sora 23/800 e legenda 12/700 em muted. */
-@Composable
-private fun KpiTile(
-    modifier: Modifier = Modifier,
-    icon: ImageVector,
-    tint: Color,
-    iconColor: Color,
-    value: String,
-    label: String,
-) {
-    TileCard(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(tint),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = iconColor,
-                modifier = Modifier.size(19.dp),
-            )
-        }
-        Spacer(Modifier.height(9.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -598,6 +591,31 @@ private fun HabitCard(
     val caption = status?.streakInfo?.let {
         app.constancia.domain.streakCaption(it)
     }
+    // Enxuta: valores visíveis das linhas recolhidas dos detalhes
+    // (mesma leitura dos cabeçalhos antigos das seções).
+    val sortedCycles = cycles.sortedBy { it.startDate }
+    val completedCycles = sortedCycles.count { it.completedAt != null }
+    val hasActiveCycle = sortedCycles.any {
+        cycleState(
+            it,
+            doneDatesFor(habit, donePairs(habitCheckins)),
+            todayYmdStr,
+        ) == CycleState.ACTIVE
+    }
+    val cycleRowValue = when {
+        completedCycles > 0 -> "🏆 " + completedCycles.toString() +
+            if (completedCycles == 1) {
+                " ciclo concluído"
+            } else {
+                " ciclos concluídos"
+            }
+        hasActiveCycle -> "ciclo ativo"
+        else -> "sem ciclo ativo"
+    }
+    val todayRecord = records.firstOrNull { it.date == todayYmdStr }
+    val hasTodayNote = todayRecord != null &&
+        (todayRecord.content.isNotBlank() || todayRecord.emoji != null)
+    val reminderTimes = habitReminders.map { it.time }.sorted()
 
     Column(
         modifier = Modifier.fillMaxWidth()
@@ -773,13 +791,12 @@ private fun HabitCard(
                 color = scheme.primary,
             )
         } else {
-            // Goalbar do protótipo: sequência em chama + meta da semana,
-            // barra de 8dp na cor do próprio hábito.
-            Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            // Enxuta: uma linha de apoio — sequência, bolinhas da
+            // semana em versão menor e a meta (X de Y) ao lado delas.
+            // A barra e a legenda desde/recorde saíram da frente do
+            // cartão (a legenda mora nos detalhes).
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Filled.Whatshot,
                     contentDescription = null,
@@ -799,67 +816,38 @@ private fun HabitCard(
                         fontWeight = FontWeight.ExtraBold,
                     ),
                     color = scheme.secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                grid.lastOrNull()?.let { currentWeek ->
+                    WeekDots(
+                        week = currentWeek,
+                        todayRow = todayRow,
+                        habitColor = habitColor,
+                    )
+                    Spacer(Modifier.width(7.dp))
+                }
                 Text(
-                    text = "meta da semana · " + weekDone.toString() +
-                        " de " + weekTarget.toString(),
+                    text = weekDone.toString() + " de " +
+                        weekTarget.toString(),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
                     ),
                     color = scheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.height(7.dp))
-            Box(
-                modifier = Modifier.fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(scheme.outline),
-            ) {
-                val frac = if (weekTarget > 0) {
-                    weekDone.toFloat() / weekTarget
-                } else {
-                    0f
-                }
-                Box(
-                    modifier = Modifier.fillMaxWidth(frac.coerceIn(0f, 1f))
-                        .height(8.dp)
-                        .background(habitColor, RoundedCornerShape(99.dp)),
-                )
-            }
-            // A legenda da sequência (desde/recorde) desceu para o
-            // rodapé do cartão no redesenho 2026-11-01.
-        }
-
-        // Redesenho 2026-11-01: na frente do cartão, a semana atual
-        // em bolinhas (a última coluna da grade) — leitura num olhar.
-        // O mapa completo desceu para os detalhes.
-        if (!habit.paused) {
-            grid.lastOrNull()?.let { currentWeek ->
-                Spacer(Modifier.height(13.dp))
-                WeekStrip(
-                    week = currentWeek,
-                    todayRow = todayRow,
-                    habitColor = habitColor,
+                    maxLines = 1,
                 )
             }
         }
 
-        // Rodapé do cartão: legenda da sequência + abre/fecha detalhes.
+        // Rodapé do cartão: abre/fecha detalhes (a legenda
+        // desde/recorde desceu para dentro dos detalhes na Enxuta).
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = caption ?: "",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 11.5.sp,
-                ),
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
+            Spacer(Modifier.weight(1f))
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -886,60 +874,114 @@ private fun HabitCard(
         if (expanded) {
             Spacer(Modifier.height(10.dp))
             HorizontalDivider(color = extra.lineSoft)
-            HeatmapBlock(
-                grid = grid,
-                todayRow = todayRow,
-                todayDate = todayDate,
-                habitColor = habitColor,
-            )
-        }
+            if (caption != null) {
+                Text(
+                    text = caption,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 11.5.sp,
+                    ),
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
 
-        if (expanded && !habit.paused) {
-            // Item 4: pular hoje (registro que protege a sequência) —
-            // no redesenho, vira a primeira linha de ação dos detalhes.
-            val skippedToday = status?.todayCheckin?.status == CheckinStatus.SKIPPED
-            if (dueToday || doneToday || skippedToday) {
-                if (skippedToday) {
-                    DetailActionRow(
-                        icon = Icons.Filled.SkipNext,
-                        title = "Pulado hoje",
-                        value = "sequência protegida",
-                        actionText = "Desfazer",
-                        onAction = onUnskip,
-                    )
-                } else if (!doneToday) {
-                    DetailActionRow(
-                        icon = Icons.Filled.SkipNext,
-                        title = "Não vai dar hoje?",
-                        value = "pular protege a sequência",
-                        actionText = "Pular hoje",
-                        onAction = onSkip,
-                    )
+            if (!habit.paused) {
+                // Item 4: pular hoje (registro que protege a
+                // sequência) — ação clara no topo dos detalhes.
+                val skippedToday =
+                    status?.todayCheckin?.status == CheckinStatus.SKIPPED
+                if (dueToday || doneToday || skippedToday) {
+                    if (skippedToday) {
+                        DetailActionRow(
+                            icon = Icons.Filled.SkipNext,
+                            title = "Pulado hoje",
+                            value = "sequência protegida",
+                            actionText = "Desfazer",
+                            onAction = onUnskip,
+                        )
+                    } else if (!doneToday) {
+                        DetailActionRow(
+                            icon = Icons.Filled.SkipNext,
+                            title = "Não vai dar hoje?",
+                            value = "pular protege a sequência",
+                            actionText = "Pular hoje",
+                            onAction = onSkip,
+                        )
+                    }
                 }
             }
 
-            // Item 2: ciclo/temporada do hábito.
-            HabitCycleSection(
-                habit = habit,
-                cycles = cycles,
-                habitCheckins = habitCheckins,
-                todayYmdStr = todayYmdStr,
-                onStartCycle = onStartCycle,
-            )
+            // Enxuta: mapa, ciclo, diário e lembretes como linhas
+            // recolhidas com valor visível (padrão Linhas); dentro,
+            // exatamente os mesmos controles de antes.
+            DetailLine(
+                icon = Icons.Filled.CalendarMonth,
+                title = "Mapa de constância",
+                value = "últimas " + grid.size.toString() + " semanas",
+                highlight = false,
+                tag = "habit_row_mapa_" + habit.id,
+            ) {
+                HeatmapBlock(
+                    grid = grid,
+                    todayRow = todayRow,
+                    todayDate = todayDate,
+                    habitColor = habitColor,
+                )
+            }
 
-            // Item 3: log do hábito (nota + emoji do dia).
-            HabitLogSection(
-                records = records,
-                todayYmdStr = todayYmdStr,
-                onSaveRecord = onSaveRecord,
-            )
-
-            // Fase C: lembretes múltiplos do hábito (um alarme/dia
-            // por horário, mesmo sistema das tarefas).
-            HabitRemindersSection(
-                reminders = habitReminders,
-                onSetReminders = onSetHabitReminders,
-            )
+            if (!habit.paused) {
+                DetailLine(
+                    icon = Icons.Filled.Loop,
+                    title = "Ciclo",
+                    value = cycleRowValue,
+                    highlight = hasActiveCycle || completedCycles > 0,
+                    tag = "habit_row_ciclo_" + habit.id,
+                ) {
+                    HabitCycleSection(
+                        habit = habit,
+                        cycles = cycles,
+                        habitCheckins = habitCheckins,
+                        todayYmdStr = todayYmdStr,
+                        onStartCycle = onStartCycle,
+                        embedded = true,
+                    )
+                }
+                DetailLine(
+                    icon = Icons.Filled.MenuBook,
+                    title = "Diário do hábito",
+                    value = if (hasTodayNote) {
+                        "nota de hoje"
+                    } else {
+                        "nenhuma nota hoje"
+                    },
+                    highlight = hasTodayNote,
+                    tag = "habit_row_diario_" + habit.id,
+                ) {
+                    HabitLogSection(
+                        records = records,
+                        todayYmdStr = todayYmdStr,
+                        onSaveRecord = onSaveRecord,
+                        embedded = true,
+                    )
+                }
+                DetailLine(
+                    icon = Icons.Filled.Notifications,
+                    title = "Lembretes",
+                    value = if (reminderTimes.isEmpty()) {
+                        "sem lembrete"
+                    } else {
+                        reminderTimes.joinToString(" · ")
+                    },
+                    highlight = reminderTimes.isNotEmpty(),
+                    tag = "habit_row_lembretes_" + habit.id,
+                ) {
+                    HabitRemindersSection(
+                        reminders = habitReminders,
+                        onSetReminders = onSetHabitReminders,
+                        embedded = true,
+                    )
+                }
+            }
         }
     }
 
@@ -976,92 +1018,48 @@ private val MONTH_ABBR = listOf(
 )
 
 /**
- * Redesenho 2026-11-01: a semana atual do hábito em 7 bolinhas com a
- * letra do dia — feito = cor cheia com ✓, parcial/pulado = tons da
+ * Enxuta (2026-12-11): a semana atual em bolinhas menores, na linha
+ * de apoio do cartão — feito = cor cheia, parcial/pulado = tons da
  * cor, hoje = anel da marca por cima do estado do dia.
  */
 @Composable
-private fun WeekStrip(
+private fun WeekDots(
     week: List<HeatCell>,
     todayRow: Int,
     habitColor: Color,
 ) {
     val scheme = MaterialTheme.colorScheme
     val extra = MaterialTheme.constanciaExtra
-    Row(modifier = Modifier.fillMaxWidth()) {
+    Row(
+        modifier = Modifier.testTag("habit_week_dots"),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
         week.forEachIndexed { rowIdx, cell ->
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = WEEK_LETTERS.getOrElse(rowIdx) { "" },
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = scheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(4.dp))
-                val bg = when (cell) {
-                    HeatCell.DONE -> habitColor
-                    HeatCell.PARTIAL -> habitColor.copy(alpha = 0.45f)
-                    HeatCell.SKIPPED -> habitColor.copy(alpha = 0.18f)
-                    HeatCell.MISSED -> extra.heatEmpty
-                    HeatCell.OFF -> extra.heatEmpty.copy(alpha = 0.45f)
-                    HeatCell.FUTURE -> Color.Transparent
-                }
-                Box(
-                    modifier = Modifier.size(26.dp)
-                        .clip(CircleShape)
-                        .background(bg)
-                        .then(
-                            when {
-                                rowIdx == todayRow -> Modifier.border(
-                                    2.dp, scheme.primary, CircleShape,
-                                )
-                                cell == HeatCell.FUTURE -> Modifier.border(
-                                    1.5.dp, extra.lineSoft, CircleShape,
-                                )
-                                else -> Modifier
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (cell == HeatCell.DONE) {
-                        Icon(
-                            Icons.Filled.Check,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    } else if (cell == HeatCell.SKIPPED) {
-                        Text(
-                            text = "–",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = habitColor,
-                        )
-                    }
-                }
+            val bg = when (cell) {
+                HeatCell.DONE -> habitColor
+                HeatCell.PARTIAL -> habitColor.copy(alpha = 0.45f)
+                HeatCell.SKIPPED -> habitColor.copy(alpha = 0.18f)
+                HeatCell.MISSED -> extra.heatEmpty
+                HeatCell.OFF -> extra.heatEmpty.copy(alpha = 0.45f)
+                HeatCell.FUTURE -> Color.Transparent
             }
+            Box(
+                modifier = Modifier.size(10.dp)
+                    .clip(CircleShape)
+                    .background(bg)
+                    .then(
+                        when {
+                            rowIdx == todayRow -> Modifier.border(
+                                1.5.dp, scheme.primary, CircleShape,
+                            )
+                            cell == HeatCell.FUTURE -> Modifier.border(
+                                1.dp, extra.lineSoft, CircleShape,
+                            )
+                            else -> Modifier
+                        },
+                    ),
+            )
         }
-    }
-    Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        Text(
-            text = "semana atual",
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.5.sp,
-            ),
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = "hoje · anel roxo",
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.5.sp,
-            ),
-            color = scheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -1302,6 +1300,82 @@ private fun DetailActionRow(
     }
 }
 
+/**
+ * Enxuta (2026-12-11): linha recolhida dos detalhes do hábito —
+ * ícone, título, valor atual (roxo quando fora do padrão) e chevron;
+ * expande no lugar com os mesmos controles da seção.
+ */
+@Composable
+private fun DetailLine(
+    icon: ImageVector,
+    title: String,
+    value: String,
+    highlight: Boolean,
+    tag: String,
+    content: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var open by remember(tag) { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { open = !open }
+            .testTag(tag)
+            .padding(top = 13.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier.size(30.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(scheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = scheme.primary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold,
+            ),
+            color = scheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+            color = if (highlight) {
+                scheme.primary
+            } else {
+                scheme.onSurfaceVariant
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Icon(
+            if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+            contentDescription = null,
+            tint = scheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+    if (open) {
+        Column(modifier = Modifier.padding(start = 40.dp)) {
+            content()
+        }
+    }
+}
+
 /** Botão +/− do ajuste de quantidade no cartão (M1). */
 @Composable
 private fun CardQtyButton(text: String, tag: String, onClick: () -> Unit) {
@@ -1341,6 +1415,7 @@ private fun HabitCycleSection(
     habitCheckins: List<Checkin>,
     todayYmdStr: String,
     onStartCycle: (Int) -> Unit,
+    embedded: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val habitColor = habitColorOf(habit.color)
@@ -1358,25 +1433,41 @@ private fun HabitCycleSection(
     // o valor resume o estado e o "Iniciar ciclo" mora aqui quando
     // não há ciclo nenhum.
     val noCycle = active == null && latest == null
-    DetailActionRow(
-        icon = Icons.Filled.Loop,
-        title = "Ciclo",
-        value = when {
-            completedCount > 0 ->
-                "🏆 " + completedCount.toString() +
-                    if (completedCount == 1) {
-                        " ciclo concluído"
-                    } else {
-                        " ciclos concluídos"
-                    }
-            noCycle -> "sem ciclo ativo"
-            active != null -> "ciclo ativo"
-            else -> null
-        },
-        actionText = if (noCycle) "Iniciar ciclo" else null,
-        onAction = if (noCycle) ({ showDialog = true }) else null,
-    )
-    if (!noCycle) Spacer(Modifier.height(8.dp))
+    if (embedded) {
+        // Enxuta: o cabeçalho é a linha recolhida; aqui fica só a
+        // ação de começar quando não há ciclo nenhum.
+        if (noCycle) {
+            Text(
+                text = "Iniciar ciclo",
+                style = MaterialTheme.typography.labelLarge,
+                color = scheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { showDialog = true }
+                    .padding(4.dp),
+            )
+        }
+    } else {
+        DetailActionRow(
+            icon = Icons.Filled.Loop,
+            title = "Ciclo",
+            value = when {
+                completedCount > 0 ->
+                    "🏆 " + completedCount.toString() +
+                        if (completedCount == 1) {
+                            " ciclo concluído"
+                        } else {
+                            " ciclos concluídos"
+                        }
+                noCycle -> "sem ciclo ativo"
+                active != null -> "ciclo ativo"
+                else -> null
+            },
+            actionText = if (noCycle) "Iniciar ciclo" else null,
+            onAction = if (noCycle) ({ showDialog = true }) else null,
+        )
+        if (!noCycle) Spacer(Modifier.height(8.dp))
+    }
     when {
         active != null -> {
             val doneInCycle = cycleDoneDays(active, doneDates)
@@ -1549,24 +1640,47 @@ private fun HabitLogSection(
     records: List<HabitRecord>,
     todayYmdStr: String,
     onSaveRecord: (String, String?) -> Unit,
+    embedded: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val todayRecord = records.firstOrNull { it.date == todayYmdStr }
     val recent = records.filter { it.date != todayYmdStr }.take(3)
     var showDialog by remember { mutableStateOf(false) }
 
-    // Redesenho 2026-11-01: cabeçalho compacto de linha de ação.
-    DetailActionRow(
-        icon = Icons.Filled.MenuBook,
-        title = "Diário do hábito",
-        value = if (todayRecord == null && recent.isEmpty()) {
-            "nenhuma nota hoje"
-        } else {
-            null
-        },
-        actionText = if (todayRecord != null) "Editar nota" else "Anotar hoje",
-        onAction = { showDialog = true },
-    )
+    if (embedded) {
+        // Enxuta: o cabeçalho é a linha recolhida; aqui fica só a
+        // ação de anotar/editar a nota de hoje.
+        Text(
+            text = if (todayRecord != null) {
+                "Editar nota"
+            } else {
+                "Anotar hoje"
+            },
+            style = MaterialTheme.typography.labelLarge,
+            color = scheme.primary,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { showDialog = true }
+                .padding(4.dp),
+        )
+    } else {
+        // Redesenho 2026-11-01: cabeçalho compacto de linha de ação.
+        DetailActionRow(
+            icon = Icons.Filled.MenuBook,
+            title = "Diário do hábito",
+            value = if (todayRecord == null && recent.isEmpty()) {
+                "nenhuma nota hoje"
+            } else {
+                null
+            },
+            actionText = if (todayRecord != null) {
+                "Editar nota"
+            } else {
+                "Anotar hoje"
+            },
+            onAction = { showDialog = true },
+        )
+    }
     if (todayRecord != null &&
         (todayRecord.content.isNotBlank() || todayRecord.emoji != null)
     ) {
@@ -1674,24 +1788,39 @@ private fun HabitLogSection(
 private fun HabitRemindersSection(
     reminders: List<app.constancia.model.HabitReminder>,
     onSetReminders: (List<String>) -> Unit,
+    embedded: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     var showDialog by remember { mutableStateOf(false) }
     val times = reminders.map { it.time }.sorted()
 
-    // Redesenho 2026-11-01: cabeçalho compacto de linha de ação —
-    // os horários viram o valor curto da linha.
-    DetailActionRow(
-        icon = Icons.Filled.Notifications,
-        title = "Lembretes",
-        value = if (times.isEmpty()) {
-            "sem lembrete"
-        } else {
-            "todo dia às " + times.joinToString(" e às ")
-        },
-        actionText = if (times.isEmpty()) "Adicionar" else "Editar",
-        onAction = { showDialog = true },
-    )
+    if (embedded) {
+        // Enxuta: o cabeçalho é a linha recolhida; aqui fica só a
+        // ação de adicionar/editar os horários.
+        Text(
+            text = if (times.isEmpty()) "Adicionar" else "Editar",
+            style = MaterialTheme.typography.labelLarge,
+            color = scheme.primary,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { showDialog = true }
+                .padding(4.dp),
+        )
+    } else {
+        // Redesenho 2026-11-01: cabeçalho compacto de linha de ação —
+        // os horários viram o valor curto da linha.
+        DetailActionRow(
+            icon = Icons.Filled.Notifications,
+            title = "Lembretes",
+            value = if (times.isEmpty()) {
+                "sem lembrete"
+            } else {
+                "todo dia às " + times.joinToString(" e às ")
+            },
+            actionText = if (times.isEmpty()) "Adicionar" else "Editar",
+            onAction = { showDialog = true },
+        )
+    }
 
     if (showDialog) {
         var draft by remember { mutableStateOf(times) }
