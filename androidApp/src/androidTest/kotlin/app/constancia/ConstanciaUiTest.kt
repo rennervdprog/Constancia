@@ -202,7 +202,12 @@ class ConstanciaUiTest {
                 val b = node.boundsInRoot
                 when {
                     b.center.y in 150f..490f -> {
-                        device.click(b.center.x.toInt(), b.center.y.toInt())
+                        // Clique de semântica, não por coordenada: com
+                        // a Mais agrupada o item nasce mais fundo e o
+                        // toque por coordenada caía durante o embalo
+                        // da rolagem (roteiros 32/37, 2026-12-11).
+                        composeRule.onNodeWithTag(tag)
+                            .performSemanticsAction(SemanticsActions.OnClick)
                         composeRule.waitForIdle()
                         return
                     }
