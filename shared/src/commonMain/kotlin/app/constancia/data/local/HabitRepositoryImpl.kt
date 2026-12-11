@@ -146,6 +146,9 @@ class HabitRepositoryImpl(
 
     override suspend fun archive(id: String): Unit = withContext(Dispatchers.Default) {
         queries.archiveHabit(id)
+        // Auditoria 2026-12-11: arquivar não cancelava os alarmes —
+        // o lembrete do hábito arquivado continuava disparando.
+        cancelHabitReminderAlarms(id)
     }
 
     override fun archivedFlow(): Flow<List<Habit>> =
@@ -157,6 +160,10 @@ class HabitRepositoryImpl(
     override suspend fun unarchive(id: String): Unit =
         withContext(Dispatchers.Default) {
             queries.unarchiveHabit(id)
+            // Auditoria 2026-12-11: restaurar repõe os alarmes que o
+            // arquivar cancelou (pausado continua sem, pela regra do
+            // refresh).
+            refreshHabitReminderAlarms(id)
         }
 
     override fun cyclesFlow(habitId: String): Flow<List<HabitCycle>> =
@@ -258,6 +265,12 @@ class HabitRepositoryImpl(
             queries.selectRemindersForHabit(habitId).executeAsList()
                 .map { it.toModel() }
         }
+
+    /** Cancela todos os alarmes diários do hábito (sem reagendar). */
+    private suspend fun cancelHabitReminderAlarms(habitId: String) {
+        val scheduler = notifier ?: return
+        remindersOf(habitId).forEach { scheduler.cancelHabitReminder(it.id) }
+    }
 
     /**
      * Repõe os alarmes diários do hábito a partir das linhas atuais
