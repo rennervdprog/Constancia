@@ -1451,4 +1451,65 @@ class RepositoryWriteFlowTest {
         assertEquals(0, habits.habitRemindersFlow("h1").first().size)
         assertFalse(assertNotNull(habits.getById("h1")).reminderEnabled)
     }
+
+    // Auditoria 2026-12-11: a próxima ocorrência de uma tarefa
+    // repetente mantém a lista personalizada (antes renascia só na
+    // Entrada e sumia do filtro da lista).
+    @Test
+    fun nextOccurrenceKeepsCustomList() = runBlocking {
+        val tasks = TaskRepositoryImpl(testDb())
+        val listId = tasks.addTaskList("Faculdade")
+        val date = todayYmd(TimeZone.UTC)
+        val id = tasks.add(
+            NewTask(
+                title = "Estudar",
+                project = TaskProject.ENTRADA,
+                listId = listId,
+                dueDate = date,
+                repeatRule = "Todo dia",
+            ),
+        )
+        tasks.setDone(id, true)
+
+        val next = tasks.allTasksFlow().first().first { !it.done }
+        assertEquals(listId, next.listId)
+    }
+
+    // Auditoria 2026-12-11: concluir tarefa vinculada marca o hábito
+    // no dia da CONCLUSÃO, mesmo sem prazo — e "como de ontem" marca
+    // ontem, não hoje.
+    @Test
+    fun completingLinkedTaskMarksHabitOnCompletionDay() = runBlocking {
+        val db = testDb()
+        val checkins = CheckinRepositoryImpl(db)
+        val habits = HabitRepositoryImpl(db, checkins)
+        val tasks = TaskRepositoryImpl(db, checkins)
+        habits.save(habit())
+        val today = todayYmd(TimeZone.UTC)
+        val yesterday = today.toLocalDate().minus(DatePeriod(days = 1))
+
+        // Sem prazo nenhum: antes não marcava nada.
+        val id = tasks.add(NewTask(title = "Treinar", habitId = "h1"))
+        tasks.setDone(id, true, completedOn = yesterday)
+
+        assertNotNull(checkins.get("h1", yesterday.toYmd()))
+        assertNull(checkins.get("h1", today))
+    }
+
+    // Auditoria 2026-12-11: salvar nota vazia do diário do hábito
+    // apaga o registro em vez de criar um fantasma.
+    @Test
+    fun savingEmptyHabitRecordDeletesIt() = runBlocking {
+        val db = testDb()
+        val checkins = CheckinRepositoryImpl(db)
+        val habits = HabitRepositoryImpl(db, checkins)
+        habits.save(habit())
+        val date = todayYmd(TimeZone.UTC)
+
+        checkins.saveRecord("h1", date, "foi bem", "🙂")
+        assertNotNull(checkins.recordFor("h1", date))
+
+        checkins.saveRecord("h1", date, "", null)
+        assertNull(checkins.recordFor("h1", date))
+    }
 }
