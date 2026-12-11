@@ -1800,6 +1800,7 @@ private fun HabitLogSection(
  * atuais (toque remove) e um campo para adicionar novos; salvar grava
  * a lista e reagenda os alarmes. Hábito deixa de ter lembrete único.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HabitRemindersSection(
     reminders: List<app.constancia.model.HabitReminder>,
