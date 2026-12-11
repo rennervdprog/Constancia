@@ -406,6 +406,7 @@ fun HabitsScreen(
                         RoundedCornerShape(15.dp),
                     )
                     .clickable(onClick = onCreateHabit)
+                    .testTag("habits_create")
                     .padding(vertical = 13.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -500,6 +501,7 @@ fun HabitsScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { archivedDeleteId = habit.id }
+                            .testTag("habit_delete_archived_" + habit.id)
                             .padding(8.dp),
                     )
                 }
@@ -603,14 +605,17 @@ private fun HabitCard(
             todayYmdStr,
         ) == CycleState.ACTIVE
     }
+    // Auditoria 2026-12-11: ciclo ativo tem prioridade no valor —
+    // antes, quem já tinha um ciclo concluído nunca via que há outro
+    // ativo agora.
     val cycleRowValue = when {
+        hasActiveCycle -> "ciclo ativo"
         completedCycles > 0 -> "🏆 " + completedCycles.toString() +
             if (completedCycles == 1) {
                 " ciclo concluído"
             } else {
                 " ciclos concluídos"
             }
-        hasActiveCycle -> "ciclo ativo"
         else -> "sem ciclo ativo"
     }
     val todayRecord = records.firstOrNull { it.date == todayYmdStr }
@@ -723,14 +728,17 @@ private fun HabitCard(
                         text = {
                             Text(if (habit.paused) "Retomar" else "Pausar")
                         },
+                        modifier = Modifier.testTag("habit_pause_" + habit.id),
                         onClick = { menuOpen = false; onPauseToggle() },
                     )
                     DropdownMenuItem(
                         text = { Text("Arquivar") },
+                        modifier = Modifier.testTag("habit_archive_" + habit.id),
                         onClick = { menuOpen = false; onArchive() },
                     )
                     DropdownMenuItem(
                         text = { Text("Excluir") },
+                        modifier = Modifier.testTag("habit_delete_" + habit.id),
                         onClick = { menuOpen = false; confirmDelete = true },
                     )
                 }
@@ -755,10 +763,15 @@ private fun HabitCard(
                     text = "−",
                     tag = "habit_qty_dec_" + habit.id,
                     onClick = {
-                        onSetQuantity(
-                            (currentQty - habit.quantityStep)
-                                .coerceAtLeast(0.0),
-                        )
+                        // Auditoria 2026-12-11: "−" com zero criava um
+                        // registro feito-de-zero e apagava o pulo do dia
+                        // sem o usuário pedir. No piso, não faz nada.
+                        if (currentQty > 0.0) {
+                            onSetQuantity(
+                                (currentQty - habit.quantityStep)
+                                    .coerceAtLeast(0.0),
+                            )
+                        }
                     },
                 )
                 Text(
@@ -1828,6 +1841,9 @@ private fun HabitRemindersSection(
     if (showDialog) {
         var draft by remember { mutableStateOf(times) }
         var timeText by remember { mutableStateOf("") }
+        // Auditoria 2026-12-11: hora inválida morria em silêncio neste
+        // diálogo (a folha já tinha erro visível). Agora avisa igual.
+        var timeError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showDialog = false },
             containerColor = scheme.surface,
@@ -1847,8 +1863,11 @@ private fun HabitRemindersSection(
                     )
                     if (draft.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
-                        Row(
+                        // FlowRow: muitos horários quebravam a largura
+                        // do diálogo num Row sem quebra.
+                        androidx.compose.foundation.layout.FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             draft.forEach { time ->
@@ -1880,10 +1899,12 @@ private fun HabitRemindersSection(
                                 timeText = value
                                     .filter { c -> c.isDigit() || c == ':' }
                                     .take(5)
+                                timeError = null
                             },
                             placeholder = { Text("HH:mm") },
                             singleLine = true,
-                            modifier = Modifier.width(104.dp),
+                            modifier = Modifier.width(104.dp)
+                                .testTag("habit_reminder_dialog_field"),
                             shape = RoundedCornerShape(12.dp),
                         )
                         Spacer(Modifier.width(8.dp))
@@ -1905,9 +1926,21 @@ private fun HabitRemindersSection(
                                             draft = (draft + hhmm).sorted()
                                         }
                                         timeText = ""
+                                        timeError = null
+                                    } else {
+                                        timeError =
+                                            "Hora inválida — use HH:mm."
                                     }
                                 }
                                 .padding(4.dp),
+                        )
+                    }
+                    if (timeError != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = timeError ?: "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.error,
                         )
                     }
                 }
