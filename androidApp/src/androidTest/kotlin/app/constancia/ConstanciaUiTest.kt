@@ -2740,7 +2740,10 @@ class ConstanciaUiTest {
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Doar roupas")
         }
-        // Rodapé visível ao rolar até o fim do detalhe.
+        // Rodapé visível ao rolar até o fim do detalhe (fecha o
+        // teclado da subtarefa antes, senão ele cobre o rodapé).
+        runCatching { device.pressBack() }
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("detail_editar").performScrollTo()
             .assertIsDisplayed()
         composeRule.onNodeWithTag("detail_excluir").assertIsDisplayed()
