@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -483,7 +484,7 @@ fun TodoRow(
                             Icons.Filled.Delete,
                             contentDescription = "Excluir tarefa",
                             tint = extra.ink3,
-                            modifier = Modifier.size(17.dp),
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }
@@ -1049,11 +1050,11 @@ private fun DetailRow(
             modifier = Modifier.fillMaxWidth()
                 .testTag(tag)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .padding(horizontal = 10.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.size(28.dp)
                     .background(scheme.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1064,15 +1065,17 @@ private fun DetailRow(
                     modifier = Modifier.size(17.dp),
                 )
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium
+                    .copy(fontSize = 13.5.sp),
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium
+                    .copy(fontSize = 13.sp),
                 fontWeight = if (valueActive) {
                     FontWeight.SemiBold
                 } else {
@@ -1086,7 +1089,7 @@ private fun DetailRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.End,
-                modifier = Modifier.padding(start = 12.dp).weight(1f),
+                modifier = Modifier.padding(start = 8.dp).weight(1f),
             )
             Spacer(Modifier.width(4.dp))
             Icon(
@@ -1135,22 +1138,23 @@ private fun DetailQuickAction(
     val extra = MaterialTheme.constanciaExtra
     Box(
         modifier = modifier
+            .heightIn(min = 46.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(scheme.surfaceVariant)
             .border(1.dp, scheme.outline, RoundedCornerShape(12.dp))
             .testTag(tag)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 11.dp),
+            .padding(horizontal = 6.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 12.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
             ),
             color = extra.ink2,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
