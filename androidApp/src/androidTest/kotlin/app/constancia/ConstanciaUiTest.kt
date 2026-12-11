@@ -2655,6 +2655,85 @@ class ConstanciaUiTest {
             nodesWith("Tarefa linhas")
         }
     }
+
+    @Test
+    fun roteiro51_detalheOrganizado_linhasEAcoesRapidas() {
+        // Organizado (2026-12-11, variante aprovada na prévia): o
+        // detalhe expandido mostra subtarefas no topo, ações rápidas
+        // em botões e Lembretes/Reagendar/Prioridade como linhas
+        // recolhidas com valor. A atrasada P1 é a "Próxima", então o
+        // título da tarefa alvo é único na tela (lição do Lote 1).
+        val todayJ = java.time.LocalDate.now()
+        runBlocking {
+            deps.tasks.add(
+                app.constancia.model.NewTask(
+                    title = "Cobrar cliente",
+                    priority = 1,
+                    dueDate = todayJ.minusDays(1).toString(),
+                ),
+            )
+            deps.tasks.add(
+                app.constancia.model.NewTask(
+                    title = "Organizar gaveta",
+                    dueDate = todayJ.toString(),
+                    note = "Começar pela parte de cima",
+                    subtaskTitles = listOf("Separar papéis"),
+                ),
+            )
+        }
+        composeRule.onNodeWithTag("tab_TAREFAS").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Organizar gaveta")
+        }
+        tapTextAtCenter("Organizar gaveta")
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("detail_row_lembretes")
+        }
+        // Subtarefas no topo + ações rápidas + linhas recolhidas.
+        composeRule.onNodeWithText("Separar papéis").assertExists()
+        composeRule.onNodeWithTag("detail_adiar_amanha").assertExists()
+        composeRule.onNodeWithTag("detail_concluir_ontem").assertExists()
+        composeRule.onNodeWithTag("detail_row_reagendar").assertExists()
+        composeRule.onNodeWithTag("detail_row_prioridade").assertExists()
+        // Recolhido de verdade: nada de dentro das linhas existe.
+        org.junit.Assert.assertFalse(nodesWith("Fim de semana"))
+        org.junit.Assert.assertFalse(nodesWith("Na hora"))
+        composeRule.onNodeWithTag("detail_adiar_amanha")
+            .performScrollTo()
+        composeRule.waitForIdle()
+        shot("89_detalhe_organizado")
+        // Reagendar expande com os dois grupos.
+        tapTagAtCenter("detail_row_reagendar")
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("A partir de hoje")
+        }
+        composeRule.onNodeWithText("A partir da data da tarefa")
+            .assertExists()
+        composeRule.onNodeWithText("Fim de semana").assertExists()
+        composeRule.onNodeWithText("+3 dias da data").assertExists()
+        composeRule.onNodeWithText("+3 dias da data").performScrollTo()
+        composeRule.waitForIdle()
+        shot("90_detalhe_reagendar_expandido")
+        // Prioridade definida direto na linha (sem ciclo): Alta vira P1.
+        tapTagAtCenter("detail_row_prioridade")
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Alta") }
+        composeRule.onNodeWithText("Alta").performScrollTo()
+            .performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("P1") }
+        // Adicionar subtarefa pelo campo do detalhe.
+        composeRule.onNodeWithTag("task_detail_sub_input")
+            .performScrollTo().performTextInput("Doar roupas")
+        composeRule.onNodeWithTag("task_detail_sub_add")
+            .performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Doar roupas")
+        }
+        // Rodapé visível ao rolar até o fim do detalhe.
+        composeRule.onNodeWithTag("detail_editar").performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("detail_excluir").assertIsDisplayed()
+        shot("91_detalhe_rodape")
+    }
 }
 
 
