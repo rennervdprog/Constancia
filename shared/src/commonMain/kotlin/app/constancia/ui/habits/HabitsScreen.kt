@@ -917,7 +917,7 @@ private fun HabitCard(
             DetailLine(
                 icon = Icons.Filled.CalendarMonth,
                 title = "Mapa de constância",
-                value = "últimas " + grid.size.toString() + " semanas",
+                value = grid.size.toString() + " semanas",
                 highlight = false,
                 tag = "habit_row_mapa_" + habit.id,
             ) {
