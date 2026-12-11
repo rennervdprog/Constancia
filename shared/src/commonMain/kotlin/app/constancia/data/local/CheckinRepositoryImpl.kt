@@ -120,7 +120,15 @@ class CheckinRepositoryImpl(private val db: ConstanciaDb) : CheckinRepository {
         content: String,
         emoji: String?,
     ): Unit = withContext(Dispatchers.Default) {
-        queries.upsertRecord(newId(), habitId, dateYmd, content, emoji, nowIso())
+        // Auditoria 2026-12-11: salvar nota vazia (sem texto e sem
+        // emoji) criava um registro fantasma — a linha dizia
+        // "nenhuma nota hoje" mas a ação virava "Editar nota".
+        // Vazio agora apaga o registro do dia.
+        if (content.isBlank() && emoji == null) {
+            queries.deleteRecord(habitId, dateYmd)
+        } else {
+            queries.upsertRecord(newId(), habitId, dateYmd, content, emoji, nowIso())
+        }
     }
 
     override suspend fun recordFor(habitId: String, dateYmd: String): HabitRecord? =
