@@ -48,5 +48,9 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.uiautomator)
     androidTestImplementation(libs.sqldelight.android.driver)
+    // Auditoria 2026-12-11: os roteiros chamam APIs do repositório com
+    // kotlinx.datetime.LocalDate na assinatura (ex.: setDone) — sem a
+    // dependência, o androidTest nem compila a chamada.
+    androidTestImplementation(libs.kotlinx.datetime)
     debugImplementation(libs.compose.ui.test.manifest)
 }
