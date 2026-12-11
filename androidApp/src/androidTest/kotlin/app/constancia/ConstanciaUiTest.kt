@@ -2622,6 +2622,12 @@ class ConstanciaUiTest {
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWithTag("task_due_2")
         }
+        // Fecha o teclado e rola até a expansão para o print mostrar
+        // as opções (sem isso elas nascem abaixo da dobra).
+        runCatching { device.pressBack() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("task_due_2").performScrollTo()
+        composeRule.waitForIdle()
         shot("87_linhas_quando_expandido")
         composeRule.onNodeWithTag("task_due_2").performScrollTo()
             .performClick()
@@ -2635,6 +2641,8 @@ class ConstanciaUiTest {
             nodesWithTag("form_row_repetir")
         }
         composeRule.onNodeWithTag("form_row_lembretes").assertExists()
+        composeRule.onNodeWithTag("form_row_repetir").performScrollTo()
+        composeRule.waitForIdle()
         shot("88_linhas_mais_detalhes")
         // Criar pelo botão fixo do rodapé.
         composeRule.onNodeWithTag("task_save").performClick()
