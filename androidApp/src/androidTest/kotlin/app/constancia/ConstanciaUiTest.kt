@@ -2682,9 +2682,9 @@ class ConstanciaUiTest {
             )
         }
         composeRule.onNodeWithTag("tab_TAREFAS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
-            nodesWith("Organizar gaveta")
-        }
+        // A tarefa alvo nasce abaixo da dobra (cabeçalho + Próxima +
+        // atrasadas antes dela): rola com gestos reais até compor.
+        awaitTextReal("Organizar gaveta")
         tapTextAtCenter("Organizar gaveta")
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWithTag("detail_row_lembretes")
