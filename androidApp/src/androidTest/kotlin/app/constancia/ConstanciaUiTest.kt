@@ -1622,7 +1622,12 @@ class ConstanciaUiTest {
         composeRule.waitUntil(timeoutMillis = 8000) {
             displayTextOf("reminder_abs_time_field") == targetText
         }
-        composeRule.onNodeWithText("Adicionar horário fixo").performClick()
+        // Clique semântico: com o FlowRow o chip pode nascer atrás
+        // do teclado/navegação e o toque por coordenada se perde
+        // (foi o que derrubou este roteiro em 2026-12-11).
+        composeRule.onNodeWithText("Adicionar horário fixo")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("task_save").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) {
