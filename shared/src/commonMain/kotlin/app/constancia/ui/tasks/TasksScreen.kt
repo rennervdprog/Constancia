@@ -22,14 +22,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
@@ -48,21 +46,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -83,37 +75,24 @@ import androidx.compose.ui.unit.sp
 import app.constancia.AppDeps
 import app.constancia.domain.DOW_SHORT
 import app.constancia.domain.MONTHS
-import app.constancia.domain.QuickAddParse
 import app.constancia.domain.TaskGroupBy
 import app.constancia.domain.TaskSortMode
 import app.constancia.domain.TaskView
 import app.constancia.domain.WEEKDAYS_ISO_PT
 import app.constancia.domain.applySort
-import app.constancia.domain.canCreateTask
 import app.constancia.domain.dayProgress
 import app.constancia.domain.doneTodayTasks
 import app.constancia.domain.dueLabel
-import app.constancia.domain.encodeRepeatSpec
 import app.constancia.domain.entradaTasks
 import app.constancia.domain.feitasTasks
 import app.constancia.domain.groupByOf
-import app.constancia.domain.groupByValue
 import app.constancia.domain.groupTasks
 import app.constancia.domain.laterTasks
 import app.constancia.domain.nextTask
-import app.constancia.domain.overdueTasks
-import app.constancia.domain.postponeTarget
-import app.constancia.domain.repeatLabel
 import app.constancia.domain.savedViewTasks
-import app.constancia.domain.sortModeOf
-import app.constancia.domain.sortSmart
-import app.constancia.domain.taskCounts
-import app.constancia.domain.taskMatchesQuery
 import app.constancia.domain.todayTasks
 import app.constancia.domain.upcomingGroupTitle
 import app.constancia.domain.upcomingGroups
-import app.constancia.domain.withOccurrenceHistory
-import app.constancia.model.CompletionReversal
 import app.constancia.model.SavedView
 import app.constancia.model.Session
 import app.constancia.model.TaskItem
@@ -121,18 +100,11 @@ import app.constancia.model.TaskList
 import app.constancia.model.TaskProject
 import app.constancia.model.isoDayNumberCompat
 import app.constancia.model.isoToAppDay
-import app.constancia.model.toLocalDate
-import app.constancia.model.toYmd
-import app.constancia.model.todayYmd
 import app.constancia.theme.constanciaExtra
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
-
-/** Lote 2: chip de data da captura rápida (DEFAULT = padrão da visão). */
-private enum class QuickDue { DEFAULT, TODAY, TOMORROW, NODATE }
 
 /** "terça" a partir da data (nome do dia sem o "-feira"). */
 private fun weekdayShortPt(date: LocalDate): String =
@@ -159,6 +131,9 @@ private fun todayGroupLabel(today: LocalDate): String =
  * legenda de cores vivem na folha "Ajustes da lista". A visão Hoje
  * destaca as atrasadas numa faixa própria, agrupa as pendências (por
  * sessão, no padrão) e recolhe as Feitas hoje no fim.
+ *
+ * Estado e ações vivem em [TasksStateHolder] (refatoração de
+ * organização, 2026-12-11); aqui fica só o layout.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -167,256 +142,15 @@ fun TasksScreen(
     modifier: Modifier = Modifier,
     onOpenPaywall: () -> Unit = {},
 ) {
-    val today = remember { todayYmd() }
-    val todayDate = remember { today.toLocalDate() }
     val scope = rememberCoroutineScope()
+    val currentOnOpenPaywall by rememberUpdatedState(onOpenPaywall)
+    val holder = remember {
+        TasksStateHolder(deps, scope) { currentOnOpenPaywall() }
+    }
     // Lote 4 (faixa de datas nos Próximos): o estado da lista, para
-    // rolar até o dia tocado na faixa, e o chip selecionado nela
-    // (a data "yyyy-MM-dd" ou "depois"; null = nenhum).
+    // rolar até o dia tocado na faixa. É estado de UI e fica aqui; o
+    // chip selecionado mora no holder.
     val listState = rememberLazyListState()
-    var proxSelectedKey by remember { mutableStateOf<String?>(null) }
-    val tasks by deps.tasks.allTasksFlow().collectAsState(initial = emptyList())
-    val habits by deps.habits.habitsFlow().collectAsState(initial = emptyList())
-    val habitNames = habits.associate { it.id to it.name }
-
-    var view by remember { mutableStateOf(TaskView.HOJE) }
-    var expandedId by remember { mutableStateOf<String?>(null) }
-    var quickText by remember { mutableStateOf("") }
-    // O2 (auditoria de tarefas): busca global por título/anotação.
-    var searchOpen by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    val searching = searchOpen && searchQuery.isNotBlank()
-    val searchResults = if (searching) {
-        sortSmart(tasks.filter { taskMatchesQuery(it, searchQuery) }, todayDate)
-    } else {
-        emptyList()
-    }
-    // Item 4: ordenação/agrupamento das listas. Sem opção persistida,
-    // o padrão é agrupar por sessão (TaskViewOptions.groupBy).
-    var sortMode by remember { mutableStateOf(TaskSortMode.SMART) }
-    var groupBy by remember { mutableStateOf(TaskGroupBy.SESSION) }
-    var showFilters by remember { mutableStateOf(false) }
-    var doneTodayExpanded by remember { mutableStateOf(false) }
-    // Lote 1 (proposta UX tarefas): filtros rápidos visíveis + seções
-    // recolhíveis da Hoje.
-    var onlyP1 by remember { mutableStateOf(false) }
-    var onlyWithDue by remember { mutableStateOf(false) }
-    var onlyWithReminder by remember { mutableStateOf(false) }
-    var collapsedSessions by remember { mutableStateOf<Set<Session>>(emptySet()) }
-    var overdueCollapsed by remember { mutableStateOf(false) }
-    // Lote 2 (proposta UX tarefas): chip de data da captura rápida.
-    // DEFAULT segue o padrão da visão (Entrada = sem data, Próximos =
-    // amanhã, resto = hoje); o chip explícito vira o padrão da
-    // captura até trocar de visão. A data digitada no texto manda
-    // sobre o chip; o chip manda sobre o padrão da visão.
-    var quickDue by remember { mutableStateOf(QuickDue.DEFAULT) }
-    LaunchedEffect(view) { quickDue = QuickDue.DEFAULT }
-    // Itens 10/11: vistas salvas e modelos.
-    var savedViewId by remember { mutableStateOf<String?>(null) }
-    var showNewView by remember { mutableStateOf(false) }
-    var showTemplates by remember { mutableStateOf(false) }
-    val savedViews by deps.tasks.savedViewsFlow().collectAsState(initial = emptyList())
-    val templates by deps.tasks.templatesFlow().collectAsState(initial = emptyList())
-    val activeView = savedViews.firstOrNull { it.id == savedViewId }
-    // O1 (Lote 3): listas personalizadas. A chave do filtro ativo é
-    // null = Todas, "p:<PROJETO>" = projeto fixo, "l:<id>" = lista
-    // personalizada. O filtro afunila a visão atual (Hoje, Próximos,
-    // Entrada, Feitas ou vista salva) — não substitui a visão.
-    val taskLists by deps.tasks.taskListsFlow().collectAsState(initial = emptyList())
-    var activeListKey by remember { mutableStateOf<String?>(null) }
-    var showNewList by remember { mutableStateOf(false) }
-    var newListName by remember { mutableStateOf("") }
-    var showListSheet by remember { mutableStateOf(false) }
-    // Reorganização (preview aprovado 2026-12-09): quantos filtros
-    // rápidos estão ativos — vira o selo no botão de filtro do topo.
-    val activeQuickFilters = (if (onlyP1) 1 else 0) +
-        (if (onlyWithDue) 1 else 0) +
-        (if (onlyWithReminder) 1 else 0)
-
-    // Fase B (R1.1): histórico de ocorrências concluídas das séries —
-    // completa a visão Feitas e o contador dela.
-    val history by deps.tasks.occurrenceHistoryFlow()
-        .collectAsState(initial = emptyList())
-
-    // Fase B (R8.1): opções de vista persistidas POR VISÃO. A chave é a
-    // visão ativa; o que está gravado volta aos chips ao abrir a tela,
-    // ao girar o celular e ao trocar de aba (antes era só remember).
-    val viewKey = if (activeView != null) {
-        "saved:" + activeView.id
-    } else {
-        "view:" + view.name
-    }
-    val storedOptions by deps.tasks.viewOptionsFlow(viewKey)
-        .collectAsState(initial = null)
-    LaunchedEffect(viewKey, storedOptions) {
-        val stored = storedOptions ?: return@LaunchedEffect
-        if (stored.viewKey != viewKey) return@LaunchedEffect
-        sortMode = sortModeOf(stored.sortMode)
-        // Vista salva agrupa pela própria definição; as demais, pelo chip.
-        if (activeView == null) groupBy = groupByOf(stored.groupBy)
-    }
-
-    fun persistViewOptions(
-        newSortMode: TaskSortMode = sortMode,
-        newGroupBy: TaskGroupBy = groupBy,
-    ) {
-        scope.launch {
-            deps.tasks.setViewOptions(
-                viewKey, groupByValue(newGroupBy), newSortMode.name,
-            )
-        }
-    }
-
-    // Fase B (R2.2): desfazer conclusão — snackbar com ação (~8s) e o
-    // botão "Desfazer conclusão" na visão Feitas enquanto houver pacote.
-    val snackbarHostState = remember { SnackbarHostState() }
-    var lastReversal by remember { mutableStateOf<CompletionReversal?>(null) }
-
-    fun onTaskCompleted(reversal: CompletionReversal?) {
-        if (reversal == null) return
-        lastReversal = reversal
-        scope.launch {
-            val result = snackbarHostState.showSnackbar(
-                message = "Tarefa concluída",
-                actionLabel = "Desfazer",
-                withDismissAction = true,
-                duration = SnackbarDuration.Long,
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                deps.tasks.undoCompletion(reversal)
-                if (lastReversal == reversal) lastReversal = null
-            }
-        }
-    }
-
-    fun undoLastCompletion() {
-        val reversal = lastReversal ?: return
-        lastReversal = null
-        scope.launch {
-            deps.tasks.undoCompletion(reversal)
-            snackbarHostState.currentSnackbarData?.dismiss()
-        }
-    }
-
-    val counts = taskCounts(withOccurrenceHistory(tasks, history), todayDate)
-    val overdue = overdueTasks(tasks, todayDate)
-    val dueTodayCount = tasks.count {
-        !it.done && it.dueDate == today
-    }
-
-    // Lote 1: filtros rápidos (Só P1 / Com prazo / Com lembrete) — valem
-    // para as listas da tela; contadores, subtítulo e progresso do dia
-    // continuam globais (são os fatos do dia, não da filtragem).
-    fun passesQuickFilters(task: TaskItem): Boolean {
-        if (onlyP1 && task.priority != 1) return false
-        if (onlyWithDue && task.dueDate == null) return false
-        if (onlyWithReminder && task.reminders.isEmpty()) return false
-        return true
-    }
-    // O1 (Lote 3): a lista da tarefa é a personalizada (listId) ou o
-    // projeto fixo. A tarefa só passa se estiver na lista filtrada.
-    fun passesListFilter(task: TaskItem): Boolean {
-        val key = activeListKey ?: return true
-        return if (key.startsWith("l:")) {
-            task.listId == key.removePrefix("l:")
-        } else {
-            task.listId == null && task.project.name == key.removePrefix("p:")
-        }
-    }
-    // Contagem de tarefas abertas por lista (para a linha de listas).
-    fun listOpenCount(key: String): Int = tasks.count { task ->
-        !task.done && if (key.startsWith("l:")) {
-            task.listId == key.removePrefix("l:")
-        } else {
-            task.listId == null && task.project.name == key.removePrefix("p:")
-        }
-    }
-    // Nome e contagem da lista atual, para o seletor de lista.
-    val activeListName = when (val key = activeListKey) {
-        null -> "Todas"
-        else -> if (key.startsWith("p:")) {
-            TaskProject.entries.firstOrNull { it.name == key.removePrefix("p:") }?.label ?: "Lista"
-        } else {
-            taskLists.firstOrNull { "l:${it.id}" == key }?.name ?: "Lista"
-        }
-    }
-    val activeListCount = activeListKey?.let { listOpenCount(it) } ?: tasks.count { !it.done }
-    val listedTasks = tasks.filter { passesQuickFilters(it) && passesListFilter(it) }
-    val overdueListed = overdueTasks(listedTasks, todayDate)
-
-    // Teto do grátis (2026-11-01): vale para captura rápida e modelos.
-    // No teto, o paywall abre como convite e o texto digitado FICA —
-    // nada se perde nem trava.
-    val isPro by deps.entitlement.isProFlow.collectAsState(initial = false)
-    fun taskCapReached(): Boolean =
-        !canCreateTask(tasks.count { !it.done }, isPro)
-
-    /** Captura rápida com o parser de linguagem natural (item 6): o que o parser
-     *  reconheceu vira campo da tarefa; o resto segue o padrão da visão. */
-    fun quickAddParsed(parse: QuickAddParse) {
-        val title = parse.title.trim()
-        if (title.isEmpty()) return
-        if (taskCapReached()) {
-            onOpenPaywall()
-            return
-        }
-        quickText = ""
-        // Lote 2: o chip de data da captura vira o padrão; a data
-        // digitada no texto (parse.dueDate) manda sobre ele, e o chip
-        // manda sobre o padrão da visão.
-        val defaultDue = when (quickDue) {
-            QuickDue.TODAY -> today
-            QuickDue.TOMORROW -> todayDate.plus(DatePeriod(days = 1)).toString()
-            QuickDue.NODATE -> null
-            QuickDue.DEFAULT -> when (view) {
-                TaskView.ENTRADA -> null
-                TaskView.PROXIMOS -> todayDate.plus(DatePeriod(days = 1)).toString()
-                else -> today
-            }
-        }
-        // O1 (Lote 3): a lista da captura vem do #Nome digitado; sem
-        // ele, vale a lista filtrada na tela (se houver) — capturar com
-        // a "Faculdade" selecionada cria a tarefa na Faculdade.
-        val defaultListKey = parse.listId?.let { "l:$it" }
-            ?: parse.project?.let { "p:${it.name}" }
-            ?: activeListKey
-        val newListId = defaultListKey?.takeIf { it.startsWith("l:") }
-            ?.removePrefix("l:")
-        val newProject = defaultListKey?.takeIf { it.startsWith("p:") }
-            ?.removePrefix("p:")?.let { runCatching { TaskProject.valueOf(it) }.getOrNull() }
-            ?: TaskProject.ENTRADA
-        scope.launch {
-            deps.tasks.add(
-                app.constancia.model.NewTask(
-                    title = title,
-                    project = newProject,
-                    listId = newListId,
-                    priority = parse.priority ?: 2,
-                    // Sessão (T1/T5, auditoria de tarefas): o
-                    // horário reconhecido manda; sem horário, a
-                    // parte do dia do texto; sem nada, a hora atual.
-                    // (Antes era sempre a hora atual — "amanhã às
-                    // 15h" digitado de manhã caía na Manhã.)
-                    session = app.constancia.domain.resolveQuickSession(
-                        dueTime = parse.dueTime,
-                        daypart = parse.session,
-                        nowHour = kotlinx.datetime.Clock.System.now()
-                            .toLocalDateTime(
-                                kotlinx.datetime.TimeZone.currentSystemDefault(),
-                            ).hour,
-                    ),
-                    dueDate = parse.dueDate?.toYmd() ?: defaultDue,
-                    dueTime = parse.dueTime,
-                    repeatRule = parse.repeat?.let { repeatLabel(it) } ?: "",
-                    repeatSpec = parse.repeat?.let { encodeRepeatSpec(it) } ?: "",
-                    // R3.3 (Fase C): "!30m" vira lembrete; "por 30min"
-                    // vira a duração estimada da tarefa criada.
-                    reminderMinutesBefore = parse.reminderMinutes,
-                    durationMinutes = parse.durationMinutes,
-                ),
-            )
-        }
-    }
 
     @Composable
     fun rowFor(task: TaskItem) {
@@ -425,7 +159,7 @@ fun TasksScreen(
             // consolidado, somente leitura (sem ações nem expansão).
             TodoRow(
                 task = task,
-                today = todayDate,
+                today = holder.todayDate,
                 habitName = null,
                 expanded = false,
                 onToggleExpand = {},
@@ -442,15 +176,13 @@ fun TasksScreen(
         }
         TodoRowWithActions(
             task = task,
-            today = todayDate,
-            habitName = task.habitId?.let { habitNames[it] },
-            expanded = expandedId == task.id,
-            onToggleExpand = {
-                expandedId = if (expandedId == task.id) null else task.id
-            },
+            today = holder.todayDate,
+            habitName = task.habitId?.let { holder.habitNames[it] },
+            expanded = holder.expandedId == task.id,
+            onToggleExpand = { holder.toggleExpand(task.id) },
             deps = deps,
             scope = scope,
-            onCompleted = ::onTaskCompleted,
+            onCompleted = holder::onTaskCompleted,
         )
     }
 
@@ -478,50 +210,47 @@ fun TasksScreen(
                     )
                     HeaderIconButton(
                         icon = Icons.Filled.Search,
-                        contentDescription = if (searchOpen) {
+                        contentDescription = if (holder.searchOpen) {
                             "Fechar busca"
                         } else {
                             "Buscar tarefas"
                         },
                         tag = "tasks_search_btn",
-                        active = searchOpen,
-                        onClick = {
-                            searchOpen = !searchOpen
-                            if (!searchOpen) searchQuery = ""
-                        },
+                        active = holder.searchOpen,
+                        onClick = holder::toggleSearch,
                     )
                     Spacer(Modifier.width(8.dp))
                     HeaderIconButton(
                         icon = Icons.Filled.Tune,
                         contentDescription = "Ajustes da lista",
                         tag = "tasks_filters_btn",
-                        active = showFilters,
-                        onClick = { showFilters = true },
-                        badgeCount = activeQuickFilters,
+                        active = holder.showFilters,
+                        onClick = holder::openFilters,
+                        badgeCount = holder.activeQuickFilters,
                     )
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
                     text = buildAnnotatedString {
-                        append(dueTodayCount.toString())
+                        append(holder.dueTodayCount.toString())
                         append(" para hoje · ")
                         withStyle(
                             SpanStyle(
-                                color = if (overdue.isNotEmpty()) {
+                                color = if (holder.overdue.isNotEmpty()) {
                                     MaterialTheme.constanciaExtra.red
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
-                                fontWeight = if (overdue.isNotEmpty()) {
+                                fontWeight = if (holder.overdue.isNotEmpty()) {
                                     FontWeight.ExtraBold
                                 } else {
                                     FontWeight.SemiBold
                                 },
                             ),
                         ) {
-                            append(overdue.size.toString())
+                            append(holder.overdue.size.toString())
                             append(
-                                if (overdue.size == 1) " atrasada" else " atrasadas",
+                                if (holder.overdue.size == 1) " atrasada" else " atrasadas",
                             )
                         }
                     },
@@ -530,8 +259,8 @@ fun TasksScreen(
                 )
                 // Lote 1: barra de progresso do dia (só na Hoje, sem
                 // vista salva — é o fato do dia, não da filtragem).
-                if (view == TaskView.HOJE && activeView == null) {
-                    val progress = dayProgress(tasks, todayDate)
+                if (holder.view == TaskView.HOJE && holder.activeView == null) {
+                    val progress = dayProgress(holder.tasks, holder.todayDate)
                     Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -602,17 +331,14 @@ fun TasksScreen(
                     .padding(start = 14.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
             ) {
                 QuickAddField(
-                    text = quickText,
-                    // A1 (auditoria 2026-12-09): mesmo teto do formulário
-                    // (T4, 200) — o teto de 80 cortava títulos reais em
-                    // silêncio na captura rápida.
-                    onTextChange = { if (it.length <= 200) quickText = it },
-                    onAdd = { quickAddParsed(it) },
-                    today = todayDate,
+                    text = holder.quickText,
+                    onTextChange = holder::onQuickTextChange,
+                    onAdd = holder::quickAddParsed,
+                    today = holder.todayDate,
                     inputTag = "tasks_quick_input",
                     addTag = "tasks_quick_add",
                     placeholder = "Capturar uma tarefa…",
-                    customLists = taskLists,
+                    customLists = holder.taskLists,
                 )
             }
         }
@@ -621,12 +347,12 @@ fun TasksScreen(
             // Lote 2: chips de data da captura rápida. O selecionado
             // é o que vale para a próxima captura (no DEFAULT, o que
             // vale é o padrão da visão — Hoje, Amanhã ou Sem data).
-            val chipToday = quickDue == QuickDue.TODAY ||
-                (quickDue == QuickDue.DEFAULT && view != TaskView.ENTRADA && view != TaskView.PROXIMOS)
-            val chipTomorrow = quickDue == QuickDue.TOMORROW ||
-                (quickDue == QuickDue.DEFAULT && view == TaskView.PROXIMOS)
-            val chipNoDate = quickDue == QuickDue.NODATE ||
-                (quickDue == QuickDue.DEFAULT && view == TaskView.ENTRADA)
+            val chipToday = holder.quickDue == QuickDue.TODAY ||
+                (holder.quickDue == QuickDue.DEFAULT && holder.view != TaskView.ENTRADA && holder.view != TaskView.PROXIMOS)
+            val chipTomorrow = holder.quickDue == QuickDue.TOMORROW ||
+                (holder.quickDue == QuickDue.DEFAULT && holder.view == TaskView.PROXIMOS)
+            val chipNoDate = holder.quickDue == QuickDue.NODATE ||
+                (holder.quickDue == QuickDue.DEFAULT && holder.view == TaskView.ENTRADA)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -635,19 +361,19 @@ fun TasksScreen(
                     label = "Hoje",
                     selected = chipToday,
                     tag = "quick_chip_today",
-                    onClick = { quickDue = QuickDue.TODAY },
+                    onClick = { holder.onQuickDueChange(QuickDue.TODAY) },
                 )
                 FilterOptionChip(
                     label = "Amanhã",
                     selected = chipTomorrow,
                     tag = "quick_chip_tomorrow",
-                    onClick = { quickDue = QuickDue.TOMORROW },
+                    onClick = { holder.onQuickDueChange(QuickDue.TOMORROW) },
                 )
                 FilterOptionChip(
                     label = "Sem data",
                     selected = chipNoDate,
                     tag = "quick_chip_nodate",
-                    onClick = { quickDue = QuickDue.NODATE },
+                    onClick = { holder.onQuickDueChange(QuickDue.NODATE) },
                 )
             }
         }
@@ -664,12 +390,12 @@ fun TasksScreen(
                 horizontalArrangement = Arrangement.Start,
             ) {
                 ListPickerChip(
-                    label = if (activeListCount > 0) {
-                        "$activeListName $activeListCount"
+                    label = if (holder.activeListCount > 0) {
+                        "${holder.activeListName} ${holder.activeListCount}"
                     } else {
-                        activeListName
+                        holder.activeListName
                     },
-                    onClick = { showListSheet = true },
+                    onClick = holder::openListSheet,
                 )
             }
         }
@@ -688,34 +414,34 @@ fun TasksScreen(
             ) {
                 ViewSegment(
                     label = "Hoje",
-                    count = counts.hoje,
-                    selected = savedViewId == null && view == TaskView.HOJE,
+                    count = holder.counts.hoje,
+                    selected = holder.savedViewId == null && holder.view == TaskView.HOJE,
                     tag = "view_chip_HOJE",
-                    onClick = { savedViewId = null; view = TaskView.HOJE },
+                    onClick = { holder.onViewChange(TaskView.HOJE) },
                     modifier = Modifier.weight(1f),
                 )
                 ViewSegment(
                     label = "Próximos",
-                    count = counts.proximos,
-                    selected = savedViewId == null && view == TaskView.PROXIMOS,
+                    count = holder.counts.proximos,
+                    selected = holder.savedViewId == null && holder.view == TaskView.PROXIMOS,
                     tag = "view_chip_PROXIMOS",
-                    onClick = { savedViewId = null; view = TaskView.PROXIMOS },
+                    onClick = { holder.onViewChange(TaskView.PROXIMOS) },
                     modifier = Modifier.weight(1f),
                 )
                 ViewSegment(
                     label = "Entrada",
-                    count = counts.entrada,
-                    selected = savedViewId == null && view == TaskView.ENTRADA,
+                    count = holder.counts.entrada,
+                    selected = holder.savedViewId == null && holder.view == TaskView.ENTRADA,
                     tag = "view_chip_ENTRADA",
-                    onClick = { savedViewId = null; view = TaskView.ENTRADA },
+                    onClick = { holder.onViewChange(TaskView.ENTRADA) },
                     modifier = Modifier.weight(1f),
                 )
                 ViewSegment(
                     label = "Feitas",
-                    count = counts.feitas,
-                    selected = savedViewId == null && view == TaskView.FEITAS,
+                    count = holder.counts.feitas,
+                    selected = holder.savedViewId == null && holder.view == TaskView.FEITAS,
                     tag = "view_chip_FEITAS",
-                    onClick = { savedViewId = null; view = TaskView.FEITAS },
+                    onClick = { holder.onViewChange(TaskView.FEITAS) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -728,7 +454,7 @@ fun TasksScreen(
 
         // Vistas salvas só ocupam a tela de quem as criou; criar uma
         // nova vive na folha de ajustes.
-        if (savedViews.isNotEmpty()) {
+        if (holder.savedViews.isNotEmpty()) {
             item {
                 LazyRow(
                     modifier = Modifier
@@ -736,17 +462,17 @@ fun TasksScreen(
                         .padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    savedViews.forEach { saved ->
+                    holder.savedViews.forEach { saved ->
                         item(key = "saved_chip_" + saved.id) {
                             SavedViewChip(
                                 view = saved,
-                                selected = savedViewId == saved.id,
-                                onClick = { savedViewId = saved.id },
+                                selected = holder.savedViewId == saved.id,
+                                onClick = { holder.onSavedViewSelect(saved.id) },
                             )
                         }
                     }
                     item {
-                        NewViewChip(onClick = { showNewView = true })
+                        NewViewChip(onClick = holder::openNewView)
                     }
                 }
             }
@@ -754,11 +480,11 @@ fun TasksScreen(
 
         // O2: campo de busca (resultados substituem a visão atual
         // enquanto houver texto — a busca é global, todas as listas).
-        if (searchOpen) {
+        if (holder.searchOpen) {
             item {
                 OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
+                    value = holder.searchQuery,
+                    onValueChange = holder::onSearchQueryChange,
                     placeholder = { Text("Buscar por título ou anotação…") },
                     singleLine = true,
                     modifier = Modifier
@@ -770,21 +496,22 @@ fun TasksScreen(
             }
         }
 
-        if (searching) {
+        val activeView = holder.activeView
+        if (holder.searching) {
             item {
                 GroupLabel(
                     label = "Resultados da busca",
-                    count = searchResults.size,
+                    count = holder.searchResults.size,
                 )
             }
-            if (searchResults.isEmpty()) {
+            if (holder.searchResults.isEmpty()) {
                 item {
                     EmptyNote("Nenhuma tarefa encontrada para a busca.")
                 }
             } else {
                 item {
                     RowsCard {
-                        searchResults.forEachIndexed { index, task ->
+                        holder.searchResults.forEachIndexed { index, task ->
                             if (index > 0) RowDivider()
                             rowFor(task)
                         }
@@ -793,10 +520,10 @@ fun TasksScreen(
             }
         } else if (activeView != null) {
             val viewTasks = applySort(
-                savedViewTasks(tasks, activeView, todayDate), sortMode, todayDate,
+                savedViewTasks(holder.tasks, activeView, holder.todayDate), holder.sortMode, holder.todayDate,
             )
             val viewGroups = groupTasks(
-                viewTasks, groupByOf(activeView.groupBy), todayDate,
+                viewTasks, groupByOf(activeView.groupBy), holder.todayDate,
             )
             item {
                 Row(
@@ -822,12 +549,7 @@ fun TasksScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(99.dp))
-                            .clickable {
-                                scope.launch {
-                                    deps.tasks.deleteSavedView(activeView.id)
-                                }
-                                savedViewId = null
-                            }
+                            .clickable { holder.deleteSavedView(activeView.id) }
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
                         Text(
@@ -859,9 +581,9 @@ fun TasksScreen(
                     }
                 }
             }
-        } else when (view) {
+        } else when (holder.view) {
             TaskView.ENTRADA -> {
-                val list = applySort(entradaTasks(listedTasks), sortMode, todayDate)
+                val list = applySort(entradaTasks(holder.listedTasks), holder.sortMode, holder.todayDate)
                 item {
                     GroupLabel(
                         label = "Caixa de entrada",
@@ -875,7 +597,7 @@ fun TasksScreen(
                                 "sem pressa.",
                         )
                     }
-                } else if (groupBy == TaskGroupBy.NONE) {
+                } else if (holder.groupBy == TaskGroupBy.NONE) {
                     item {
                         RowsCard {
                             list.forEachIndexed { index, task ->
@@ -885,7 +607,7 @@ fun TasksScreen(
                         }
                     }
                 } else {
-                    groupTasks(list, groupBy, todayDate).forEach { group ->
+                    groupTasks(list, holder.groupBy, holder.todayDate).forEach { group ->
                         item(key = "ent-head-" + group.title) {
                             GroupLabel(label = group.title, count = group.tasks.size)
                         }
@@ -903,34 +625,24 @@ fun TasksScreen(
 
             TaskView.HOJE -> {
                 val tod = applySort(
-                    todayTasks(listedTasks, todayDate), sortMode, todayDate,
+                    todayTasks(holder.listedTasks, holder.todayDate), holder.sortMode, holder.todayDate,
                 )
-                val doneT = doneTodayTasks(tasks, todayDate)
-                val overdueSorted = applySort(overdueListed, sortMode, todayDate)
+                val doneT = doneTodayTasks(holder.tasks, holder.todayDate)
+                val overdueSorted = applySort(holder.overdueListed, holder.sortMode, holder.todayDate)
                 // Lote 1: cartão "Próxima" — a tarefa mais urgente, com
                 // Concluir + Adiar sem abrir nada.
-                val next = nextTask(tasks, todayDate)
+                val next = nextTask(holder.tasks, holder.todayDate)
                 if (next != null) {
                     item(key = "next-task") {
                         NextTaskCard(
                             task = next,
-                            today = todayDate,
-                            onComplete = {
-                                scope.launch {
-                                    val reversal = deps.tasks.setDone(next.id, true)
-                                    onTaskCompleted(reversal)
-                                }
-                            },
-                            onPostpone = {
-                                val target = postponeTarget(next.dueDate, todayDate)
-                                scope.launch {
-                                    deps.tasks.setDueDate(next.id, target.toString())
-                                }
-                            },
+                            today = holder.todayDate,
+                            onComplete = { holder.completeTask(next) },
+                            onPostpone = { holder.postponeTask(next) },
                         )
                     }
                 }
-                if (overdueListed.isNotEmpty()) {
+                if (holder.overdueListed.isNotEmpty()) {
                     // Lote 1: "Ficou para trás" recolhível (sem o banho
                     // vermelho da faixa antiga); o botão "Reagendar"
                     // empurra todas para hoje (item 1).
@@ -947,7 +659,7 @@ fun TasksScreen(
                                     RoundedCornerShape(16.dp),
                                 )
                                 .testTag("overdue_section_toggle")
-                                .clickable { overdueCollapsed = !overdueCollapsed }
+                                .clickable { holder.toggleOverdueCollapsed() }
                                 .padding(horizontal = 12.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -975,7 +687,7 @@ fun TasksScreen(
                                     .padding(horizontal = 8.dp, vertical = 3.dp),
                             ) {
                                 Text(
-                                    text = overdueListed.size.toString(),
+                                    text = holder.overdueListed.size.toString(),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.ExtraBold,
@@ -995,13 +707,7 @@ fun TasksScreen(
                                         RoundedCornerShape(99.dp),
                                     )
                                     .testTag("reschedule_overdue")
-                                    .clickable {
-                                        scope.launch {
-                                            deps.tasks.rescheduleAllOverdue(
-                                                today, today,
-                                            )
-                                        }
-                                    }
+                                    .clickable { holder.rescheduleAllOverdue() }
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                             ) {
                                 Text(
@@ -1014,7 +720,7 @@ fun TasksScreen(
                                 )
                             }
                             Icon(
-                                if (overdueCollapsed) Icons.Filled.ExpandMore
+                                if (holder.overdueCollapsed) Icons.Filled.ExpandMore
                                 else Icons.Filled.ExpandLess,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1022,7 +728,7 @@ fun TasksScreen(
                             )
                         }
                     }
-                    if (!overdueCollapsed) {
+                    if (!holder.overdueCollapsed) {
                         item(key = "overdue-rows") {
                             Box(modifier = Modifier.padding(top = 8.dp)) {
                                 RowsCard {
@@ -1038,17 +744,17 @@ fun TasksScreen(
                 if (tod.isEmpty()) {
                     item {
                         GroupLabel(
-                            label = todayGroupLabel(todayDate),
+                            label = todayGroupLabel(holder.todayDate),
                             count = 0,
                         )
                     }
                     item {
                         EmptyNote("Nada para hoje. Aproveite o respiro — ou adiante algo de amanhã.")
                     }
-                } else if (groupBy == TaskGroupBy.NONE) {
+                } else if (holder.groupBy == TaskGroupBy.NONE) {
                     item {
                         GroupLabel(
-                            label = todayGroupLabel(todayDate),
+                            label = todayGroupLabel(holder.todayDate),
                             count = tod.size,
                         )
                     }
@@ -1061,24 +767,24 @@ fun TasksScreen(
                         }
                     }
                 } else {
-                    groupTasks(tod, groupBy, todayDate).forEach { group ->
+                    groupTasks(tod, holder.groupBy, holder.todayDate).forEach { group ->
                         // Lote 1: sessões recolhem no toque (só no
                         // agrupamento por sessão).
                         val groupSession =
-                            if (groupBy == TaskGroupBy.SESSION) {
+                            if (holder.groupBy == TaskGroupBy.SESSION) {
                                 group.tasks.firstOrNull()?.session
                             } else {
                                 null
                             }
                         val sessionCollapsed = groupSession != null &&
-                            groupSession in collapsedSessions
+                            groupSession in holder.collapsedSessions
                         item(key = "today-head-" + group.title) {
-                            if (groupBy == TaskGroupBy.SESSION) {
+                            if (holder.groupBy == TaskGroupBy.SESSION) {
                                 val doneInSession = if (groupSession == null) {
                                     0
                                 } else {
-                                    tasks.count {
-                                        it.done && it.dueDate == today &&
+                                    holder.tasks.count {
+                                        it.done && it.dueDate == holder.today &&
                                             it.session == groupSession
                                     }
                                 }
@@ -1091,14 +797,7 @@ fun TasksScreen(
                                     onToggle = if (groupSession == null) {
                                         null
                                     } else {
-                                        {
-                                            collapsedSessions =
-                                                if (groupSession in collapsedSessions) {
-                                                    collapsedSessions - groupSession
-                                                } else {
-                                                    collapsedSessions + groupSession
-                                                }
-                                        }
+                                        { holder.toggleSession(groupSession) }
                                     },
                                 )
                             } else {
@@ -1137,9 +836,7 @@ fun TasksScreen(
                                         RoundedCornerShape(16.dp),
                                     )
                                     .testTag("done_today_toggle")
-                                    .clickable {
-                                        doneTodayExpanded = !doneTodayExpanded
-                                    }
+                                    .clickable { holder.toggleDoneTodayExpanded() }
                                     .padding(horizontal = 13.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -1168,7 +865,7 @@ fun TasksScreen(
                                             .onPrimaryContainer,
                                     )
                                 }
-                                if (!doneTodayExpanded) {
+                                if (!holder.doneTodayExpanded) {
                                     Spacer(Modifier.width(9.dp))
                                     Text(
                                         text = doneT.first().title,
@@ -1186,12 +883,12 @@ fun TasksScreen(
                                     Box(modifier = Modifier.weight(1f))
                                 }
                                 Icon(
-                                    if (doneTodayExpanded) {
+                                    if (holder.doneTodayExpanded) {
                                         Icons.Filled.ExpandLess
                                     } else {
                                         Icons.Filled.ExpandMore
                                     },
-                                    contentDescription = if (doneTodayExpanded) {
+                                    contentDescription = if (holder.doneTodayExpanded) {
                                         "Recolher feitas de hoje"
                                     } else {
                                         "Expandir feitas de hoje"
@@ -1200,7 +897,7 @@ fun TasksScreen(
                                     modifier = Modifier.size(19.dp),
                                 )
                             }
-                            if (doneTodayExpanded) {
+                            if (holder.doneTodayExpanded) {
                                 Spacer(Modifier.height(8.dp))
                                 RowsCard {
                                     doneT.forEachIndexed { index, task ->
@@ -1215,11 +912,11 @@ fun TasksScreen(
             }
 
             TaskView.PROXIMOS -> {
-                val groups = upcomingGroups(listedTasks, todayDate)
+                val groups = upcomingGroups(holder.listedTasks, holder.todayDate)
                 // A2 (auditoria 2026-12-09): o que vence além da janela
                 // de 7 dias ganha o grupo "Depois" — antes sumia das
                 // quatro visões e só aparecia pela busca.
-                val later = laterTasks(listedTasks, todayDate)
+                val later = laterTasks(holder.listedTasks, holder.todayDate)
                 // Lote 4 (faixa de datas): a faixa é o 1º item desta
                 // visão na LazyColumn — 5 itens fixos antes dela
                 // (cabeçalho, captura, chips de data, seletor de
@@ -1228,8 +925,8 @@ fun TasksScreen(
                 // fica 1 item depois da faixa + 2 itens por grupo
                 // anterior (cabeçalho + cartão).
                 val proxBaseIndex = 5 +
-                    (if (savedViews.isNotEmpty()) 1 else 0) +
-                    (if (searchOpen) 1 else 0)
+                    (if (holder.savedViews.isNotEmpty()) 1 else 0) +
+                    (if (holder.searchOpen) 1 else 0)
                 fun proxHeadIndex(groupPosition: Int): Int =
                     proxBaseIndex + 1 + groupPosition * 2
                 val daysWithTasks = groups.map { it.first }.toSet()
@@ -1249,7 +946,7 @@ fun TasksScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             for (offset in 1..6) {
-                                val day = todayDate.plus(DatePeriod(days = offset))
+                                val day = holder.todayDate.plus(DatePeriod(days = offset))
                                 val hasTasks = day in daysWithTasks
                                 item(key = "prox-chip-" + day.toString()) {
                                     ProxDayChip(
@@ -1261,11 +958,11 @@ fun TasksScreen(
                                             }
                                         },
                                         date = proxDayDateText(day, offset == 1),
-                                        selected = proxSelectedKey == day.toString(),
+                                        selected = holder.proxSelectedKey == day.toString(),
                                         enabled = hasTasks,
                                         tag = "prox_day_" + day.toString(),
                                         onClick = {
-                                            proxSelectedKey = day.toString()
+                                            holder.onProxDaySelect(day.toString())
                                             val groupIndex = groups.indexOfFirst {
                                                 it.first == day
                                             }
@@ -1289,11 +986,11 @@ fun TasksScreen(
                                         } else {
                                             "${later.size} tarefas"
                                         },
-                                        selected = proxSelectedKey == "depois",
+                                        selected = holder.proxSelectedKey == "depois",
                                         enabled = true,
                                         tag = "prox_day_depois",
                                         onClick = {
-                                            proxSelectedKey = "depois"
+                                            holder.onProxDaySelect("depois")
                                             scope.launch {
                                                 listState.scrollToItem(
                                                     proxHeadIndex(groups.size),
@@ -1317,13 +1014,13 @@ fun TasksScreen(
                     groups.forEach { (day, dayTasks) ->
                         item(key = "prox-head-" + day.toString()) {
                             GroupLabel(
-                                label = upcomingGroupTitle(day, todayDate),
+                                label = upcomingGroupTitle(day, holder.todayDate),
                                 count = dayTasks.size,
                             )
                         }
                         item(key = "prox-" + day.toString()) {
                             RowsCard {
-                                applySort(dayTasks, sortMode, todayDate)
+                                applySort(dayTasks, holder.sortMode, holder.todayDate)
                                     .forEachIndexed { index, task ->
                                         if (index > 0) RowDivider()
                                         rowFor(task)
@@ -1337,7 +1034,7 @@ fun TasksScreen(
                         }
                         item(key = "prox-depois") {
                             RowsCard {
-                                applySort(later, sortMode, todayDate)
+                                applySort(later, holder.sortMode, holder.todayDate)
                                     .forEachIndexed { index, task ->
                                         if (index > 0) RowDivider()
                                         rowFor(task)
@@ -1351,15 +1048,15 @@ fun TasksScreen(
             TaskView.FEITAS -> {
                 // R1.1: feitas vivas + ocorrências órfãs do histórico.
                 val list = applySort(
-                    feitasTasks(tasks, history)
-                        .filter { passesQuickFilters(it) },
-                    sortMode, todayDate,
+                    feitasTasks(holder.tasks, holder.history)
+                        .filter { holder.passesQuickFilters(it) },
+                    holder.sortMode, holder.todayDate,
                 )
                 item {
                     GroupLabel(label = "Feitas", count = list.size)
                 }
                 // R2.2: desfazer a última conclusão, direto da Feitas.
-                if (lastReversal != null) {
+                if (holder.lastReversal != null) {
                     item {
                         Box(
                             modifier = Modifier
@@ -1370,7 +1067,7 @@ fun TasksScreen(
                                     MaterialTheme.colorScheme.primaryContainer,
                                 )
                                 .testTag("undo_completion")
-                                .clickable { undoLastCompletion() }
+                                .clickable { holder.undoLastCompletion() }
                                 .padding(vertical = 11.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1387,7 +1084,7 @@ fun TasksScreen(
                     item {
                         EmptyNote("Ainda nada por aqui — conclua a primeira tarefa do dia.")
                     }
-                } else if (groupBy == TaskGroupBy.NONE) {
+                } else if (holder.groupBy == TaskGroupBy.NONE) {
                     item {
                         RowsCard {
                             list.forEachIndexed { index, task ->
@@ -1397,7 +1094,7 @@ fun TasksScreen(
                         }
                     }
                 } else {
-                    groupTasks(list, groupBy, todayDate).forEach { group ->
+                    groupTasks(list, holder.groupBy, holder.todayDate).forEach { group ->
                         item(key = "done-head-" + group.title) {
                             GroupLabel(label = group.title, count = group.tasks.size)
                         }
@@ -1417,40 +1114,36 @@ fun TasksScreen(
 
         // R2.2: snackbar do desfazer, flutuando acima da barra inferior.
         SnackbarHost(
-            hostState = snackbarHostState,
+            hostState = holder.snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(start = 20.dp, end = 20.dp, bottom = 118.dp),
         )
     }
 
-    if (showNewView) {
+    if (holder.showNewView) {
         NewSavedViewSheet(
-            onDismiss = { showNewView = false },
-            onSave = { saved ->
-                scope.launch { deps.tasks.addSavedView(saved) }
-                savedViewId = saved.id
-                showNewView = false
-            },
+            onDismiss = holder::closeNewView,
+            onSave = holder::onSavedViewCreated,
         )
     }
     // O1 (Lote 3): criar lista personalizada. O nome vira o #Nome da
     // captura rápida (sem espaços: "Prova final" = #provafinal).
-    if (showNewList) {
+    if (holder.showNewList) {
         AlertDialog(
-            onDismissRequest = { showNewList = false },
+            onDismissRequest = holder::closeNewList,
             title = { Text("Nova lista") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = newListName,
-                        onValueChange = { if (it.length <= 40) newListName = it },
+                        value = holder.newListName,
+                        onValueChange = holder::onNewListNameChange,
                         placeholder = { Text("Ex.: Faculdade") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("list_name_field"),
                     )
                     Text(
-                        text = "Na captura rápida, use #${newListName.trim().ifBlank { "nome" }} para mandar a tarefa para cá.",
+                        text = "Na captura rápida, use #${holder.newListName.trim().ifBlank { "nome" }} para mandar a tarefa para cá.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1458,91 +1151,52 @@ fun TasksScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = newListName.isNotBlank(),
-                    onClick = {
-                        scope.launch {
-                            val id = deps.tasks.addTaskList(newListName.trim())
-                            activeListKey = "l:$id"
-                        }
-                        showNewList = false
-                    },
+                    enabled = holder.newListName.isNotBlank(),
+                    onClick = holder::createList,
                     modifier = Modifier.testTag("list_create_confirm"),
                 ) { Text("Criar") }
             },
             dismissButton = {
-                TextButton(onClick = { showNewList = false }) { Text("Cancelar") }
+                TextButton(onClick = holder::closeNewList) { Text("Cancelar") }
             },
         )
     }
-    if (showTemplates) {
+    if (holder.showTemplates) {
         TemplatesSheet(
-            templates = templates,
-            tasks = tasks,
-            onDismiss = { showTemplates = false },
-            onInstantiate = { templateId ->
-                if (taskCapReached()) {
-                    showTemplates = false
-                    onOpenPaywall()
-                } else {
-                    scope.launch { deps.tasks.instantiateTemplate(templateId, today) }
-                    showTemplates = false
-                }
-            },
-            onSaveFromProject = { name, items ->
-                scope.launch { deps.tasks.saveTemplate(name, items) }
-            },
-            onDelete = { templateId ->
-                scope.launch { deps.tasks.deleteTemplate(templateId) }
-            },
+            templates = holder.templates,
+            tasks = holder.tasks,
+            onDismiss = holder::closeTemplates,
+            onInstantiate = holder::instantiateTemplate,
+            onSaveFromProject = holder::saveTemplate,
+            onDelete = holder::deleteTemplate,
         )
     }
-    if (showListSheet) {
+    if (holder.showListSheet) {
         ListPickerSheet(
-            taskLists = taskLists,
-            activeListKey = activeListKey,
-            totalOpen = tasks.count { !it.done },
-            openCount = { key -> listOpenCount(key) },
-            onDismiss = { showListSheet = false },
-            onSelect = { key ->
-                activeListKey = key
-                showListSheet = false
-            },
-            onNewList = {
-                showListSheet = false
-                showNewList = true
-                newListName = ""
-            },
+            taskLists = holder.taskLists,
+            activeListKey = holder.activeListKey,
+            totalOpen = holder.tasks.count { !it.done },
+            openCount = { key -> holder.listOpenCount(key) },
+            onDismiss = holder::closeListSheet,
+            onSelect = holder::onListSelect,
+            onNewList = holder::openNewList,
         )
     }
-    if (showFilters) {
+    if (holder.showFilters) {
         TasksFilterSheet(
-            sortMode = sortMode,
-            groupBy = groupBy,
-            onDismiss = { showFilters = false },
-            onSortModeChange = { mode ->
-                sortMode = mode
-                persistViewOptions(newSortMode = mode)
-                showFilters = false
-            },
-            onGroupByChange = { newGroup ->
-                groupBy = newGroup
-                persistViewOptions(newGroupBy = newGroup)
-                showFilters = false
-            },
-            onShowTemplates = {
-                showFilters = false
-                showTemplates = true
-            },
-            onNewView = {
-                showFilters = false
-                showNewView = true
-            },
-            onlyP1 = onlyP1,
-            onlyWithDue = onlyWithDue,
-            onlyWithReminder = onlyWithReminder,
-            onOnlyP1Change = { onlyP1 = it },
-            onOnlyWithDueChange = { onlyWithDue = it },
-            onOnlyWithReminderChange = { onlyWithReminder = it },
+            sortMode = holder.sortMode,
+            groupBy = holder.groupBy,
+            onDismiss = holder::closeFilters,
+            onSortModeChange = holder::onSortModeChange,
+            onGroupByChange = holder::onGroupByChange,
+            onShowTemplates = holder::openTemplates,
+            onNewView = holder::openNewViewFromFilters,
+            onlyP1 = holder.onlyP1,
+            onlyWithDue = holder.onlyWithDue,
+            onlyWithReminder = holder.onlyWithReminder,
+            onOnlyP1Change = holder::onOnlyP1Change,
+            onOnlyWithDueChange = holder::onOnlyWithDueChange,
+            onOnlyWithReminderChange = holder::onOnlyWithReminderChange,
         )
     }
 }
