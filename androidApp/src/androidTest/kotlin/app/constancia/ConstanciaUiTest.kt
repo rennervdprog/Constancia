@@ -193,7 +193,7 @@ class ConstanciaUiTest {
         // centro do item ficar na zona segura (longe do cabecalho e da
         // navegacao flutuante) e toca exatamente no centro dele.
         var rounds = 0
-        while (rounds < 8) {
+        while (rounds < 16) {
             composeRule.waitForIdle()
             val node = runCatching {
                 composeRule.onNodeWithTag(tag).fetchSemanticsNode()
@@ -350,14 +350,9 @@ class ConstanciaUiTest {
         shot("01_diario")
         // Tocar em Mais de novo volta à raiz; Progresso também mora lá.
         composeRule.onNodeWithTag("tab_MAIS").performClick()
-        composeRule.onNodeWithTag("mais_progresso").performScrollTo()
-        // Mesmo cuidado do check-in: após o scroll mínimo, o centro do item pode
-        // ficar sob o FAB elevado da barra flutuante — e o clique abriria a folha
-        // de criação em vez de navegar. Subir a lista ~110px tira o item da zona
-        // da barra antes do clique.
-        device.swipe(160, 430, 160, 320, 10)
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("mais_progresso").performClick()
+        // Agrupado: Progresso fica abaixo de "Seu dia" e pode nascer
+        // fora da composição — gestos reais até o centro seguro.
+        openMaisItem("mais_progresso")
         awaitText("tarefas × hábitos × diário, cruzados", "reports_list")
         composeRule.onNodeWithText("tarefas × hábitos × diário, cruzados").assertIsDisplayed()
         shot("01_progresso")
@@ -2771,8 +2766,9 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("mais_diario").assertExists()
         composeRule.onNodeWithTag("mais_calendario").assertExists()
         shot("92_mais_agrupado_topo")
-        awaitTextReal("Progresso")
+        awaitTextReal("Relatórios detalhados")
         composeRule.onNodeWithTag("mais_progresso").assertExists()
+        awaitTextReal("Desafios")
         composeRule.onNodeWithTag("mais_desafios").assertExists()
         awaitTextReal("Ajustes")
         // Recolhido de verdade: o stepper da meta não existe ainda e
