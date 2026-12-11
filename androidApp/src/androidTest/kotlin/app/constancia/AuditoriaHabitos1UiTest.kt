@@ -7,7 +7,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.hasToggleableAction
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -336,7 +336,7 @@ class AuditoriaHabitos1UiTest {
         // Os switches não têm tag e o texto ao lado não é clicável:
         // são os únicos toggleables da tela, na ordem da folha
         // (Hoje, depois calendário do diário).
-        val switches = composeRule.onAllNodes(hasToggleableAction())
+        val switches = composeRule.onAllNodes(isToggleable())
         org.junit.Assert.assertEquals(
             2, switches.fetchSemanticsNodes().size,
         )
