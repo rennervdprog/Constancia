@@ -219,7 +219,12 @@ fun NewHabitSheet(
                         "Informe a meta — pode ser decimal, ex.: 8 ou 2,5."
                     qtyTarget <= 0.0 ->
                         "A meta precisa ser maior que zero."
-                    qtyStep != null && qtyStep <= 0.0 ->
+                    // Auditoria 2026-12-11: passo vazio/inválido (ex.:
+                    // "1.2.3") salvava 1 em silêncio — o mesmo silêncio
+                    // que o B11 tirou da meta.
+                    qtyStep == null ->
+                        "Informe o passo — pode ser decimal, ex.: 1 ou 0,5."
+                    qtyStep <= 0.0 ->
                         "O passo precisa ser maior que zero."
                     qtyTarget != null && qtyStep != null && qtyStep > qtyTarget ->
                         "O passo não pode ser maior que a meta — um " +
@@ -341,7 +346,7 @@ fun NewHabitSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                HabitPalette.forEach { color ->
+                HabitPalette.forEachIndexed { index, color ->
                     val selected = argbLongOf(color) == colorValue
                     Box(
                         modifier = Modifier
@@ -352,7 +357,8 @@ fun NewHabitSheet(
                                 if (selected) Modifier.border(3.dp, scheme.primary, CircleShape)
                                 else Modifier,
                             )
-                            .clickable { colorValue = argbLongOf(color) },
+                            .clickable { colorValue = argbLongOf(color) }
+                            .testTag("habit_color_" + index),
                     )
                 }
             }
