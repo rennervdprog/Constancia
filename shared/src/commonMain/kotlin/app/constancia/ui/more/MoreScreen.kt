@@ -10,9 +10,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,11 +40,12 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Whatshot
@@ -90,11 +92,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Aba Mais (protótipo "Roxo Profundo" aprovado): cartão de perfil com a
- * sequência em chama, o cartão Pro em gradiente roxo com preço e o menu
- * "Atalhos" em botões com tiles suaves — Diário, Relatórios detalhados,
- * Desafios, Sincronização e Ajustes (que expande tema e exportação).
+ * Aba Mais (variante "Agrupado" aprovada 2026-12-11): perfil e Pro
+ * compactos, destinos agrupados em "Seu dia" e "Progresso" e Ajustes
+ * no padrão Linhas — cada ajuste é uma linha com o valor atual que
+ * expande no lugar. Telas iniciais e Sincronização ficam no fim.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MoreScreen(
     deps: AppDeps,
@@ -124,7 +127,18 @@ fun MoreScreen(
     val statuses by deps.habits.todayStatusFlow().collectAsState(initial = emptyList())
     var syncMsg by remember { mutableStateOf<String?>(null) }
     var exportMsg by remember { mutableStateOf<String?>(null) }
-    var showSettings by remember { mutableStateOf(true) }
+    // Agrupado: uma linha de ajuste aberta por vez (null = todas
+    // recolhidas) — o valor de cada uma fica visível na linha.
+    var expandedSetting by remember { mutableStateOf<String?>(null) }
+    // Saúde dos alertas: estado içado p/ a linha mostrar
+    // "Ativadas"/"Desativadas" mesmo recolhida.
+    var notifTick by remember { mutableStateOf(0) }
+    var testSent by remember { mutableStateOf(false) }
+    val notifGranted = remember(notifTick) { notificationsGranted() }
+    val exactGranted = remember(notifTick) { exactAlarmsGranted() }
+    val batteryExempt = remember(notifTick) {
+        batteryOptimizationExempt()
+    }
     // Itens 2 e 3: metas de tarefas e Daily Review.
     val dailyGoal by deps.prefs.taskDailyGoalFlow().collectAsState(initial = 0)
     val weeklyGoal by deps.prefs.taskWeeklyGoalFlow().collectAsState(initial = 0)
@@ -177,21 +191,21 @@ fun MoreScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(scheme.surface)
-                    .border(1.dp, extra.lineSoft, RoundedCornerShape(24.dp))
-                    .padding(16.dp),
+                    .border(1.dp, extra.lineSoft, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(17.dp))
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(
                             Brush.linearGradient(
                                 colors = listOf(
-                                    Color(0xFF5B21B6),
-                                    Color(0xFF38106E),
+                                    extra.brandStrong,
+                                    scheme.primary,
                                 ),
                             ),
                         ),
@@ -200,15 +214,15 @@ fun MoreScreen(
                     Icon(
                         Icons.Filled.Person,
                         contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(27.dp),
+                        tint = scheme.onPrimary,
+                        modifier = Modifier.size(23.dp),
                     )
                 }
                 Spacer(Modifier.width(13.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         "Conta Constância",
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
                         if (isPro) "Plano Pro" else "Plano gratuito",
@@ -250,13 +264,7 @@ fun MoreScreen(
             ProCard(isPro = isPro, priceText = proPrice, onClick = onOpenPaywall)
         }
 
-        item {
-            Text(
-                text = "Atalhos",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 2.dp, top = 8.dp),
-            )
-        }
+        item { SectionTitle("Seu dia") }
         item {
             MenuButton(
                 icon = Icons.Filled.MenuBook,
@@ -270,6 +278,20 @@ fun MoreScreen(
                 },
             )
         }
+        item {
+            MenuButton(
+                icon = Icons.Filled.CalendarMonth,
+                tint = extra.tintAqua,
+                iconColor = extra.aquaColor,
+                title = "Calendário",
+                subtitle = "O mês dia a dia e a página de cada dia",
+                tag = "mais_calendario",
+                onClick = {
+                    onOpenSection(app.constancia.ui.navigation.MaisSection.CALENDARIO)
+                },
+            )
+        }
+        item { SectionTitle("Progresso") }
         item {
             MenuButton(
                 icon = Icons.Filled.BarChart,
@@ -297,112 +319,72 @@ fun MoreScreen(
             )
         }
         item {
-            MenuButton(
-                icon = Icons.Filled.CalendarMonth,
-                tint = extra.tintAqua,
-                iconColor = extra.aquaColor,
-                title = "Calendário",
-                subtitle = "O mês dia a dia e a página de cada dia",
-                tag = "mais_calendario",
-                onClick = {
-                    onOpenSection(app.constancia.ui.navigation.MaisSection.CALENDARIO)
-                },
-            )
+            SectionTitle("Ajustes", tag = "mais_ajustes")
         }
-        item {
-            MenuButton(
-                icon = Icons.Filled.WbSunny,
-                tint = extra.tintSun,
-                iconColor = extra.sunColor,
-                title = "Telas iniciais",
-                subtitle = "Rever as boas-vindas, hábitos e tarefas",
-                tag = "mais_onboarding",
-                onClick = onOpenOnboarding,
-            )
-        }
-        item {
-            Column {
-                MenuButton(
-                    icon = Icons.Filled.Sync,
-                    tint = extra.tintAqua,
-                    iconColor = extra.aquaColor,
-                    title = "Sincronização",
-                    subtitle = syncSubtitle,
-                    tag = "mais_sync",
-                    onClick = { syncMsg = "Disponível em breve" },
-                )
-                if (syncMsg != null) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        syncMsg ?: "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-                }
-            }
-        }
-        item {
-            MenuButton(
-                icon = Icons.Filled.Settings,
-                tint = extra.tintBlue,
-                iconColor = extra.blueColor,
-                title = "Ajustes",
-                subtitle = "Tema, dados e conta",
-                tag = "mais_ajustes",
-                onClick = { showSettings = !showSettings },
-            )
-        }
-
-        if (showSettings) {
+        run {
             item {
-                SettingRow {
-                    IconTile(
-                        icon = Icons.Filled.Palette,
-                        tint = extra.tintBlue,
-                        iconColor = extra.blueColor,
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Aparência", style = MaterialTheme.typography.titleMedium)
+                SettingLine(
+                    icon = Icons.Filled.Palette,
+                    tint = extra.tintBlue,
+                    iconColor = extra.blueColor,
+                    label = "Aparência",
+                    value = if (darkTheme) "Escuro" else "Claro",
+                    valueHighlighted = darkTheme,
+                    tag = "mais_ajuste_aparencia",
+                    expanded = expandedSetting == "aparencia",
+                    onToggle = {
+                        expandedSetting =
+                            if (expandedSetting == "aparencia") null
+                            else "aparencia"
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             "Tema escuro",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = darkTheme,
+                            onCheckedChange = {
+                                scope.launch { deps.prefs.setDarkTheme(it) }
+                            },
                         )
                     }
-                    Switch(
-                        checked = darkTheme,
-                        onCheckedChange = {
-                            scope.launch { deps.prefs.setDarkTheme(it) }
-                        },
-                    )
                 }
             }
             item {
-                StackCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconTile(
-                            icon = Icons.Filled.Whatshot,
-                            tint = extra.tintFlame,
-                            iconColor = scheme.secondary,
-                        )
-                        Spacer(Modifier.size(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Metas de tarefas",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                "Quantos itens concluir por dia e por " +
-                                    "semana — sem pontos, só a sua sequência.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+                SettingLine(
+                    icon = Icons.Filled.Whatshot,
+                    tint = extra.tintFlame,
+                    iconColor = scheme.secondary,
+                    label = "Metas de tarefas",
+                    value = when {
+                        dailyGoal > 0 -> "$dailyGoal por dia"
+                        weeklyGoal > 0 -> "$weeklyGoal por semana"
+                        else -> "Desligada"
+                    },
+                    valueHighlighted = dailyGoal > 0 || weeklyGoal > 0,
+                    tag = "mais_ajuste_metas",
+                    expanded = expandedSetting == "metas",
+                    onToggle = {
+                        expandedSetting =
+                            if (expandedSetting == "metas") null else "metas"
+                    },
+                ) {
+                    Text(
+                        "Quantos itens concluir por dia e por " +
+                            "semana — sem pontos, só a sua sequência.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
                     Spacer(Modifier.height(12.dp))
                     GoalStepperRow(
                         label = "Meta diária",
+                        plusTag = "meta_diaria_mais",
                         value = dailyGoal,
                         suffix = if (dailyGoal == 0) {
                             "desligada"
@@ -418,6 +400,7 @@ fun MoreScreen(
                     Spacer(Modifier.height(8.dp))
                     GoalStepperRow(
                         label = "Meta semanal",
+                        plusTag = "meta_semanal_mais",
                         value = weeklyGoal,
                         suffix = if (weeklyGoal == 0) {
                             "desligada"
@@ -481,27 +464,33 @@ fun MoreScreen(
                 }
             }
             item {
-                StackCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconTile(
-                            icon = Icons.Filled.WbSunny,
-                            tint = extra.tintSun,
-                            iconColor = extra.sunColor,
+                SettingLine(
+                    icon = Icons.Filled.WbSunny,
+                    tint = extra.tintSun,
+                    iconColor = extra.sunColor,
+                    label = "Modo férias",
+                    value = if (vacationMode) "Ligado" else "Desligado",
+                    valueHighlighted = vacationMode,
+                    tag = "mais_ajuste_ferias",
+                    expanded = expandedSetting == "ferias",
+                    onToggle = {
+                        expandedSetting =
+                            if (expandedSetting == "ferias") null else "ferias"
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Pausa a meta e todos os hábitos de uma " +
+                                "vez. As sequências ficam protegidas " +
+                                "até você voltar.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.size(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Modo férias",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                "Pausa a meta e todos os hábitos de uma " +
-                                    "vez. As sequências ficam protegidas " +
-                                    "até você voltar.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant,
-                            )
-                        }
+                        Spacer(Modifier.width(12.dp))
                         Switch(
                             checked = vacationMode,
                             onCheckedChange = { enabled ->
@@ -518,54 +507,50 @@ fun MoreScreen(
                 // aparelho deixa os lembretes passarem, testa na hora e
                 // é levado à configuração certa — antes, permissão
                 // negada = lembrete morto em silêncio.
-                var notifTick by remember { mutableStateOf(0) }
-                var testSent by remember { mutableStateOf(false) }
-                val notifGranted = remember(notifTick) {
-                    notificationsGranted()
-                }
-                val exactGranted = remember(notifTick) {
-                    exactAlarmsGranted()
-                }
-                val batteryExempt = remember(notifTick) {
-                    batteryOptimizationExempt()
-                }
-                StackCard(modifier = Modifier.testTag("notif_status_card")) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconTile(
-                            icon = Icons.Filled.Notifications,
-                            tint = extra.tintSun,
-                            iconColor = extra.sunColor,
+                SettingLine(
+                    icon = Icons.Filled.Notifications,
+                    tint = extra.tintSun,
+                    iconColor = extra.sunColor,
+                    label = "Notificações do aparelho",
+                    value = if (notifGranted) "Ativadas" else "Desativadas",
+                    valueWarning = !notifGranted,
+                    tag = "mais_ajuste_notificacoes",
+                    contentTag = "notif_status_card",
+                    expanded = expandedSetting == "notificacoes",
+                    onToggle = {
+                        expandedSetting =
+                            if (expandedSetting == "notificacoes") null
+                            else "notificacoes"
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (notifGranted) {
+                                "Ativadas — seus lembretes de hábito, " +
+                                    "de tarefa e a revisão do dia " +
+                                    "aparecem neste aparelho."
+                            } else {
+                                "Desativadas no sistema — NENHUM " +
+                                    "lembrete aparece até você " +
+                                    "ativar. É a causa mais comum de " +
+                                    "\"o app não avisou\"."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (notifGranted) {
+                                scheme.onSurfaceVariant
+                            } else {
+                                extra.red
+                            },
+                            fontWeight = if (notifGranted) {
+                                null
+                            } else {
+                                FontWeight.Bold
+                            },
+                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.size(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Notificações do aparelho",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                if (notifGranted) {
-                                    "Ativadas — seus lembretes de hábito, " +
-                                        "de tarefa e a revisão do dia " +
-                                        "aparecem neste aparelho."
-                                } else {
-                                    "Desativadas no sistema — NENHUM " +
-                                        "lembrete aparece até você " +
-                                        "ativar. É a causa mais comum de " +
-                                        "\"o app não avisou\"."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (notifGranted) {
-                                    scheme.onSurfaceVariant
-                                } else {
-                                    extra.red
-                                },
-                                fontWeight = if (notifGranted) {
-                                    null
-                                } else {
-                                    FontWeight.Bold
-                                },
-                            )
-                        }
                         TextButton(
                             onClick = { notifTick++ },
                             modifier = Modifier.testTag("notif_refresh_btn"),
@@ -671,26 +656,33 @@ fun MoreScreen(
                 }
             }
             item {
-                StackCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconTile(
-                            icon = Icons.Filled.Notifications,
-                            tint = extra.tintSun,
-                            iconColor = extra.sunColor,
+                SettingLine(
+                    icon = Icons.Filled.Notifications,
+                    tint = extra.tintSun,
+                    iconColor = extra.sunColor,
+                    label = "Daily Review",
+                    value = if (reviewEnabled) reviewTime else "Desligado",
+                    valueHighlighted = reviewEnabled,
+                    tag = "mais_ajuste_daily_review",
+                    expanded = expandedSetting == "daily_review",
+                    onToggle = {
+                        expandedSetting =
+                            if (expandedSetting == "daily_review") null
+                            else "daily_review"
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Um resumo do seu dia, todo dia, no " +
+                                "horário que você escolher.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.size(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Daily Review",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                "Um resumo do seu dia, todo dia, no " +
-                                    "horário que você escolher.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant,
-                            )
-                        }
+                        Spacer(Modifier.width(12.dp))
                         Switch(
                             checked = reviewEnabled,
                             onCheckedChange = { enabled ->
@@ -747,31 +739,41 @@ fun MoreScreen(
                 }
             }
             item {
-                StackCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconTile(
-                            icon = Icons.Filled.Notifications,
-                            tint = extra.tintSun,
-                            iconColor = extra.sunColor,
-                        )
-                        Spacer(Modifier.size(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Lembrete automático",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                "Tarefa nova COM horário ganha um " +
-                                    "lembrete sozinha, mesmo sem você " +
-                                    "mexer no campo de lembrete.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+                SettingLine(
+                    icon = Icons.Filled.Notifications,
+                    tint = extra.tintSun,
+                    iconColor = extra.sunColor,
+                    label = "Lembrete automático",
+                    value = when (autoReminderMinutes) {
+                        0 -> "Na hora"
+                        10 -> "10 min"
+                        30 -> "30 min"
+                        60 -> "1 h antes"
+                        else -> "Desligado"
+                    },
+                    valueHighlighted = autoReminderMinutes != -1,
+                    tag = "mais_ajuste_lembrete_automatico",
+                    expanded = expandedSetting == "lembrete_automatico",
+                    onToggle = {
+                        expandedSetting =
+                            if (expandedSetting == "lembrete_automatico") {
+                                null
+                            } else {
+                                "lembrete_automatico"
+                            }
+                    },
+                ) {
+                    Text(
+                        "Tarefa nova COM horário ganha um " +
+                            "lembrete sozinha, mesmo sem você " +
+                            "mexer no campo de lembrete.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
                     Spacer(Modifier.height(12.dp))
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         listOf(
@@ -828,26 +830,25 @@ fun MoreScreen(
                 }
             }
             item {
-                StackCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconTile(
-                            icon = Icons.Filled.Download,
-                            tint = extra.tintAqua,
-                            iconColor = extra.aquaColor,
-                        )
-                        Spacer(Modifier.size(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Exportar meus dados",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                "Seus hábitos e seu diário são seus — leve quando quiser.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+                SettingLine(
+                    icon = Icons.Filled.Download,
+                    tint = extra.tintAqua,
+                    iconColor = extra.aquaColor,
+                    label = "Exportar meus dados",
+                    value = "JSON ou CSV",
+                    tag = "mais_ajuste_exportar",
+                    expanded = expandedSetting == "exportar",
+                    onToggle = {
+                        expandedSetting =
+                            if (expandedSetting == "exportar") null
+                            else "exportar"
+                    },
+                ) {
+                    Text(
+                        "Seus hábitos e seu diário são seus — leve quando quiser.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SecondaryButton(
@@ -882,9 +883,42 @@ fun MoreScreen(
         }
 
         item {
+            MenuButton(
+                icon = Icons.Filled.WbSunny,
+                tint = extra.tintSun,
+                iconColor = extra.sunColor,
+                title = "Telas iniciais",
+                subtitle = "Rever as boas-vindas, hábitos e tarefas",
+                tag = "mais_onboarding",
+                onClick = onOpenOnboarding,
+            )
+        }
+        item {
+            Column {
+                MenuButton(
+                    icon = Icons.Filled.Sync,
+                    tint = extra.tintAqua,
+                    iconColor = extra.aquaColor,
+                    title = "Sincronização",
+                    subtitle = if (syncSubtitle == "em breve") "Em breve" else syncSubtitle,
+                    tag = "mais_sync",
+                    onClick = { syncMsg = "Disponível em breve" },
+                )
+                if (syncMsg != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        syncMsg ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+            }
+        }
+        item {
             Spacer(Modifier.height(8.dp))
             Text(
-                "v1.0.0",
+                "Constância v1.0.0",
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -899,7 +933,7 @@ fun MoreScreen(
  *  botão branco "Conhecer". */
 @Composable
 private fun ProCard(isPro: Boolean, priceText: String?, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(20.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -921,7 +955,7 @@ private fun ProCard(isPro: Boolean, priceText: String?, onClick: () -> Unit) {
                 .clip(RoundedCornerShape(999.dp))
                 .background(Color(0xFFC4A6F5).copy(alpha = 0.18f)),
         )
-        Column(modifier = Modifier.padding(19.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(
                 text = "CONSTÂNCIA PRO",
                 style = MaterialTheme.typography.labelMedium.copy(
@@ -940,7 +974,7 @@ private fun ProCard(isPro: Boolean, priceText: String?, onClick: () -> Unit) {
                     // código gateia — sem limite + análises avançadas.
                     "Sem limites + análises avançadas"
                 },
-                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 19.sp),
+                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 17.sp),
                 color = Color.White,
             )
             Spacer(Modifier.height(5.dp))
@@ -998,10 +1032,15 @@ private fun ProCard(isPro: Boolean, priceText: String?, onClick: () -> Unit) {
 
 /** Tile de ícone suave 40dp raio 13 (menu e ajustes). */
 @Composable
-private fun IconTile(icon: ImageVector, tint: Color, iconColor: Color) {
+private fun IconTile(
+    icon: ImageVector,
+    tint: Color,
+    iconColor: Color,
+    size: androidx.compose.ui.unit.Dp = 40.dp,
+) {
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(size)
             .clip(RoundedCornerShape(13.dp))
             .background(tint),
         contentAlignment = Alignment.Center,
@@ -1037,10 +1076,10 @@ private fun MenuButton(
             .border(1.dp, extra.lineSoft, RoundedCornerShape(18.dp))
             .testTag(tag)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 15.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconTile(icon = icon, tint = tint, iconColor = iconColor)
+        IconTile(icon = icon, tint = tint, iconColor = iconColor, size = 36.dp)
         Spacer(Modifier.width(13.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -1056,7 +1095,7 @@ private fun MenuButton(
         Icon(
             Icons.Filled.ChevronRight,
             contentDescription = null,
-            tint = Color(0xFFA08FC0),
+            tint = extra.ink3,
             modifier = Modifier.size(20.dp),
         )
     }
@@ -1083,47 +1122,105 @@ private suspend fun doExport(deps: AppDeps, today: String, csv: Boolean): String
     }
 }
 
-/** Linha de ajuste: surface, borda line-soft, raio 18, padding 15/16. */
+/** Título pequeno de seção da aba Mais (Agrupado). */
 @Composable
-private fun SettingRow(
-    content: @Composable RowScope.() -> Unit,
-) {
-    Row(
+private fun SectionTitle(title: String, tag: String? = null) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium.copy(
+            fontWeight = FontWeight.ExtraBold,
+        ),
         modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(
-                1.dp,
-                MaterialTheme.constanciaExtra.lineSoft,
-                RoundedCornerShape(18.dp),
-            )
-            .padding(horizontal = 16.dp, vertical = 15.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        content = content,
+            .padding(start = 2.dp, top = 10.dp)
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier),
     )
 }
 
-/** Cartão empilhado dos ajustes: raio 24, padding 16. */
+/**
+ * Linha de ajuste no padrão Linhas (Agrupado): ícone, rótulo, valor
+ * atual e chevron; tocar expande os controles no lugar. Valor fora
+ * do padrão em roxo; aviso (notificações desligadas) em vermelho.
+ */
 @Composable
-private fun StackCard(
-    modifier: Modifier = Modifier,
+private fun SettingLine(
+    icon: ImageVector,
+    tint: Color,
+    iconColor: Color,
+    label: String,
+    value: String,
+    valueHighlighted: Boolean = false,
+    valueWarning: Boolean = false,
+    tag: String,
+    contentTag: String? = null,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = MaterialTheme.constanciaExtra
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(
-                1.dp,
-                MaterialTheme.constanciaExtra.lineSoft,
-                RoundedCornerShape(24.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .background(scheme.surface)
+            .border(1.dp, extra.lineSoft, RoundedCornerShape(18.dp)),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(tag)
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconTile(icon = icon, tint = tint, iconColor = iconColor, size = 36.dp)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 14.5.sp,
+                ),
+                modifier = Modifier.weight(1f),
             )
-            .padding(16.dp),
-        content = content,
-    )
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = if (valueHighlighted || valueWarning) {
+                        FontWeight.ExtraBold
+                    } else {
+                        FontWeight.SemiBold
+                    },
+                ),
+                color = when {
+                    valueWarning -> extra.red
+                    valueHighlighted -> scheme.primary
+                    else -> scheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                softWrap = false,
+            )
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                if (expanded) Icons.Filled.ExpandLess
+                else Icons.Filled.ExpandMore,
+                contentDescription = null,
+                tint = extra.ink3,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        if (expanded) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (contentTag != null) Modifier.testTag(contentTag)
+                        else Modifier,
+                    )
+                    .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                content = content,
+            )
+        }
+    }
 }
 
 /** Botão secundário: borda 1.5dp, raio 12dp, fundo bg, texto ink 13/700. */
@@ -1202,6 +1299,7 @@ private fun IsoWeekdayChips(
 @Composable
 private fun GoalStepperRow(
     label: String,
+    plusTag: String? = null,
     value: Int,
     suffix: String,
     onChange: (Int) -> Unit,
@@ -1235,6 +1333,10 @@ private fun GoalStepperRow(
                 .size(32.dp)
                 .clip(RoundedCornerShape(99.dp))
                 .background(scheme.primaryContainer)
+                .then(
+                    if (plusTag != null) Modifier.testTag(plusTag)
+                    else Modifier,
+                )
                 .clickable { onChange(value + 1) },
             contentAlignment = Alignment.Center,
         ) {
