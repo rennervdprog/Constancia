@@ -382,7 +382,10 @@ class AuditoriaHabitos2UiTest {
             val all = composeRule.onAllNodesWithText(letter)
             (0 until all.fetchSemanticsNodes().size).map { all[it] }
         }.first { it.fetchSemanticsNode().id == targetId }
-        interaction.performClick()
+        // A folha compõe tudo (Column com scroll), mas a linha do
+        // descanso pode nascer abaixo da dobra: rolar até a letra
+        // antes do clique, senão o gesto cai fora da viewport.
+        interaction.performScrollTo().performClick()
         composeRule.waitForIdle()
     }
 
@@ -474,7 +477,11 @@ class AuditoriaHabitos2UiTest {
             nodesWith("Você completou o ciclo de 7 dias.", substring = true),
         )
         tapTextAtCenter("Começar próximo ciclo")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("0 de 7 dias") }
+        // O ciclo novo começa hoje e o check-in de hoje (que fechou
+        // o ciclo anterior) já conta dentro da janela nova:
+        // cycleDoneDays conta os dias feitos entre startDate e
+        // endDate, então nasce "1 de 7 dias", não "0 de 7 dias".
+        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("1 de 7 dias") }
         val correrCycles = runBlocking {
             deps.habits.cyclesFlow("aud58-correr").first()
         }
@@ -608,10 +615,14 @@ class AuditoriaHabitos2UiTest {
             nodesWithTag("habit_name_field")
         }
         composeRule.onNodeWithTag("habit_name_field").performTextInput("Ler")
+        // Máscara (domain/TimeInput.kt): primeiro dígito 3–9 é hora
+        // de UM dígito — o buffer guarda no máximo 3 dígitos e
+        // "9999" exibe "09:99" (o 4º dígito nem entra). Minuto 99
+        // continua inválido, que é o que o erro abaixo prova.
         composeRule.onNodeWithTag("habit_reminder_time_field")
             .performScrollTo().performTextInput("9999")
         composeRule.waitUntil(timeoutMillis = 8000) {
-            displayTextOf("habit_reminder_time_field") == "99:99"
+            displayTextOf("habit_reminder_time_field") == "09:99"
         }
         composeRule.onNodeWithTag("habit_reminder_add").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) {
@@ -682,8 +693,13 @@ class AuditoriaHabitos2UiTest {
         // Meta semanal não tem dias de descanso (a seção some).
         org.junit.Assert.assertFalse(nodesWith("Dias de descanso"))
         org.junit.Assert.assertTrue(nodesWith("3x"))
+        // O teclado do nome cobre a parte de baixo da folha: sem
+        // fechar, o clique por coordenada no stepper cai nele.
+        hideKeyboard()
         // Stepper: +/− são os textos ao lado do valor "Nx" (busca
-        // pela linha do valor, não pelo texto solto na tela).
+        // pela linha do valor, não pelo texto solto na tela). O
+        // performScrollTo traz o botão pra dentro da viewport da
+        // folha antes do clique — composto não é visível.
         fun tapStepper(symbol: String, currentValue: String) {
             val valueY = composeRule.onNodeWithText(currentValue)
                 .fetchSemanticsNode().boundsInRoot.center.y
@@ -692,7 +708,7 @@ class AuditoriaHabitos2UiTest {
             val best = nodes.indices.minByOrNull { i ->
                 kotlin.math.abs(nodes[i].boundsInRoot.center.y - valueY)
             } ?: error("stepper sem $symbol")
-            candidates[best].performClick()
+            candidates[best].performScrollTo().performClick()
             composeRule.waitForIdle()
         }
         tapStepper("+", "3x")
@@ -853,8 +869,24 @@ class AuditoriaHabitos2UiTest {
         composeRule.onNodeWithTag("tab_HABITOS").performClick()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Hábito 1") }
 
+        // Com 5 cartões o fim da LazyColumn (criar/arquivados) nasce
+        // fora da composição: os swipes curtos do tapTagAtCenter não
+        // vencem a lista e ele desiste sem nó. Rolar com gestos
+        // grandes até a tag compor; quem posiciona na zona segura
+        // de toque continua sendo o tapTagAtCenter.
+        fun tapEndOfListTag(tag: String) {
+            var tries = 0
+            while (!nodesWithTag(tag) && tries < 12) {
+                device.swipe(160, 500, 160, 200, 15)
+                composeRule.waitForIdle()
+                tries++
+            }
+            composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag(tag) }
+            tapTagAtCenter(tag)
+        }
+
         fun tapCreateExpectPaywall() {
-            tapTagAtCenter("habits_create")
+            tapEndOfListTag("habits_create")
             composeRule.waitUntil(timeoutMillis = 8000) {
                 nodesWithTag("paywall_list")
             }
@@ -900,7 +932,7 @@ class AuditoriaHabitos2UiTest {
         composeRule.waitUntil(timeoutMillis = 8000) {
             runBlocking { deps.habits.archivedFlow().first().size == 1 }
         }
-        tapTagAtCenter("habits_create")
+        tapEndOfListTag("habits_create")
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWithTag("habit_name_field")
         }
@@ -917,11 +949,10 @@ class AuditoriaHabitos2UiTest {
         // Restaurar no teto: hoje o arquivado volta mesmo com 5
         // contáveis e o total vira 6 (decisão pendente do dono —
         // documentado aqui, sem conserto).
-        tapTagAtCenter("habits_archived_toggle")
-        composeRule.waitUntil(timeoutMillis = 8000) {
-            nodesWithTag("habit_unarchive_aud61-h2")
-        }
-        tapTagAtCenter("habit_unarchive_aud61-h2")
+        // Toggle e "Restaurar" moram no mesmo fim de lista: mesma
+        // rolagem até compor (o item expandido nasce abaixo da dobra).
+        tapEndOfListTag("habits_archived_toggle")
+        tapEndOfListTag("habit_unarchive_aud61-h2")
         composeRule.waitUntil(timeoutMillis = 8000) {
             runBlocking { deps.habits.habitsFlow().first().size == 6 }
         }
