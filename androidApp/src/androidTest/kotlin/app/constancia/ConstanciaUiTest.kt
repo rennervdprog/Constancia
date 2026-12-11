@@ -20,6 +20,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -2707,7 +2709,8 @@ class ConstanciaUiTest {
         // e o clique semântico cairia nela.
         composeRule.onNodeWithTag("detail_excluir").performScrollTo()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("detail_row_reagendar").performClick()
+        composeRule.onNodeWithTag("detail_row_reagendar")
+            .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("A partir de hoje")
@@ -2722,7 +2725,8 @@ class ConstanciaUiTest {
         // Prioridade definida direto na linha (sem ciclo): Alta vira P1.
         composeRule.onNodeWithTag("detail_excluir").performScrollTo()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("detail_row_prioridade").performClick()
+        composeRule.onNodeWithTag("detail_row_prioridade")
+            .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Alta") }
         composeRule.onNodeWithText("Alta").performScrollTo()
