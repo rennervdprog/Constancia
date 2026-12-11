@@ -171,7 +171,7 @@ class AuditoriaTarefas1UiTest {
     /** Toca no centro real de um texto, rolando ate ele ficar visivel. */
     private fun tapTextAtCenter(text: String) {
         var rounds = 0
-        while (rounds < 8) {
+        while (rounds < 12) {
             composeRule.waitForIdle()
             val node = runCatching {
                 composeRule.onNodeWithText(text).fetchSemanticsNode()
@@ -200,7 +200,7 @@ class AuditoriaTarefas1UiTest {
     /** Como tapTextAtCenter, mas para um nó por tag + índice. */
     private fun tapTagAtCenter(tag: String, index: Int = 0) {
         var rounds = 0
-        while (rounds < 8) {
+        while (rounds < 12) {
             composeRule.waitForIdle()
             val node = runCatching {
                 composeRule.onAllNodesWithTag(tag)[index].fetchSemanticsNode()
@@ -226,11 +226,43 @@ class AuditoriaTarefas1UiTest {
         composeRule.onAllNodesWithTag(tag)[index].performClick()
     }
 
-    /** Espera um texto existir rolando com toques reais na tela. */
+    /**
+     * Espera um texto existir na lista de tarefas.
+     *
+     * Conserto do roteiro 65 (2026-12-11): a versão anterior só
+     * rolava para cima com swipe real de 300px. Com fling, o swipe
+     * passa do item alvo (ou o alvo já ficou acima da viewport
+     * depois do goTop/troca de visão, com a lista no fim) e os
+     * swipes seguintes batem no fim da lista sem o texto compor
+     * em nenhuma checagem — ComposeTimeoutException aqui dentro.
+     * Agora a busca principal é determinística: rola item a item
+     * (performScrollToIndex) checando a cada item composto; os
+     * gestos reais ficam como reserva, nos dois sentidos.
+     */
     private fun awaitTextReal(text: String, maxSwipes: Int = 10) {
+        if (nodesWith(text)) return
+        for (index in 0..30) {
+            val scrolled = runCatching {
+                composeRule.onNodeWithTag("tasks_list")
+                    .performScrollToIndex(index)
+            }.isSuccess
+            if (!scrolled) break
+            composeRule.waitForIdle()
+            // O scrollToIndex é assíncrono: dá tempo de ele pousar
+            // antes de checar (e de o próximo índice atropelá-lo).
+            try { Thread.sleep(100) } catch (_: InterruptedException) { }
+            composeRule.waitForIdle()
+            if (nodesWith(text)) return
+        }
         var tries = 0
         while (!nodesWith(text) && tries < maxSwipes) {
             device.swipe(160, 500, 160, 200, 15)
+            composeRule.waitForIdle()
+            tries++
+        }
+        tries = 0
+        while (!nodesWith(text) && tries < maxSwipes) {
+            device.swipe(160, 200, 160, 500, 15)
             composeRule.waitForIdle()
             tries++
         }
@@ -266,10 +298,27 @@ class AuditoriaTarefas1UiTest {
         try { Thread.sleep(300) } catch (_: InterruptedException) { }
     }
 
-    /** Volta a lista de tarefas ao topo (cabeçalho/captura/chips compostos). */
+    /**
+     * Volta a lista de tarefas ao topo (cabeçalho/captura/chips
+     * compostos). O performScrollToIndex é assíncrono: sem esperar
+     * o chip de visão compor, o passo seguinte (clique no chip ou
+     * busca do título) pode rodar com a lista ainda no fim e o
+     * alvo acima da viewport (roteiro 65). Repete até o topo
+     * compor; se nunca compuser, segue e o passo seguinte falha
+     * no ponto certo, como antes.
+     */
     private fun goTop() {
-        runCatching {
-            composeRule.onNodeWithTag("tasks_list").performScrollToIndex(0)
+        repeat(10) {
+            if (nodesWithTag("view_chip_HOJE")) {
+                composeRule.waitForIdle()
+                return
+            }
+            runCatching {
+                composeRule.onNodeWithTag("tasks_list")
+                    .performScrollToIndex(0)
+            }
+            composeRule.waitForIdle()
+            try { Thread.sleep(150) } catch (_: InterruptedException) { }
         }
         composeRule.waitForIdle()
     }
@@ -330,7 +379,7 @@ class AuditoriaTarefas1UiTest {
         goTop()
         awaitTextReal(title)
         var rounds = 0
-        while (rounds < 8) {
+        while (rounds < 12) {
             composeRule.waitForIdle()
             val titleNode = runCatching {
                 composeRule.onNodeWithText(title).fetchSemanticsNode()
@@ -420,14 +469,54 @@ class AuditoriaTarefas1UiTest {
         composeRule.waitForIdle()
     }
 
+    /**
+     * O detalhe aberto é o da tarefa do título? A linha de
+     * lembretes do detalhe nasce logo abaixo do título da própria
+     * linha. Sem essa conferência, um detalhe anterior ainda
+     * expandido (ex.: "Lembrete essa" segue na Entrada, que filtra
+     * por projeto, ao expandir "Sem data essa"; "Editada essa"
+     * segue na Hoje ao expandir "Excluir essa") fazia o wait por
+     * detail_row_lembretes passar com o detalhe ERRADO aberto.
+     */
+    private fun detailOpenFor(title: String): Boolean {
+        val lembretes = composeRule
+            .onAllNodesWithTag("detail_row_lembretes")
+            .fetchSemanticsNodes()
+            .firstOrNull() ?: return false
+        val titles = composeRule.onAllNodesWithText(title)
+            .fetchSemanticsNodes()
+        return titles.any { node ->
+            val t = node.boundsInRoot
+            val l = lembretes.boundsInRoot
+            l.top >= t.bottom && l.top - t.top < 900f
+        }
+    }
+
     /** Expande o detalhe da tarefa (título único) tocando no título. */
     private fun expandDetail(title: String) {
         hideKeyboard()
         goTop()
         awaitTextReal(title)
-        tapTextAtCenter(title)
+        // Toca e confere que o detalhe aberto é o DESTA tarefa;
+        // se o toque se perdeu (snackbar/nav por cima, fling),
+        // toca de novo em vez de seguir com detalhe alheio/nenhum.
+        repeat(3) {
+            if (detailOpenFor(title)) {
+                composeRule.waitForIdle()
+                return
+            }
+            tapTextAtCenter(title)
+            repeat(15) {
+                if (detailOpenFor(title)) {
+                    composeRule.waitForIdle()
+                    return
+                }
+                try { Thread.sleep(200) } catch (_: InterruptedException) { }
+                composeRule.waitForIdle()
+            }
+        }
         composeRule.waitUntil(timeoutMillis = 8000) {
-            nodesWithTag("detail_row_lembretes")
+            detailOpenFor(title)
         }
         composeRule.waitForIdle()
     }
@@ -950,6 +1039,19 @@ class AuditoriaTarefas1UiTest {
         assertNotNull(ontem)
         assertTrue(ontem!!.done)
         assertTrue(ontem.completedAt!!.startsWith(yesterday))
+        // O concluir dispara o snackbar "Tarefa concluída /
+        // Desfazer" (Long, flutuando acima da navegação): ele
+        // cobre a faixa inferior da zona segura de toque e pode
+        // engolir o toque no título seguinte. Espera ele sair
+        // antes de expandir a próxima tarefa.
+        runCatching {
+            composeRule.waitUntil(timeoutMillis = 3000) {
+                nodesWith("Tarefa concluída")
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 12000) {
+            !nodesWith("Tarefa concluída")
+        }
 
         // Reagendar "Semana que vem": segunda-feira da semana que vem
         // (rescheduleDate NEXT_WEEK: delta = (8 - isoDow) % 7, com
