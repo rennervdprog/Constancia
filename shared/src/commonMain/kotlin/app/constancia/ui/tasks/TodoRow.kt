@@ -493,7 +493,9 @@ fun TodoRow(
 
         if (expanded) {
             Spacer(Modifier.height(10.dp))
-            Column(modifier = Modifier.padding(start = 34.dp)) {
+            // Recuo menor que o alinhamento do título (34): em 320dp
+            // ele roubava a largura das linhas e cortava os valores.
+            Column(modifier = Modifier.padding(start = 20.dp)) {
                 if (task.note.isNotBlank()) {
                     Text(
                         text = task.note,
@@ -1075,7 +1077,7 @@ private fun DetailRow(
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium
-                    .copy(fontSize = 13.sp),
+                    .copy(fontSize = 12.5.sp),
                 fontWeight = if (valueActive) {
                     FontWeight.SemiBold
                 } else {
