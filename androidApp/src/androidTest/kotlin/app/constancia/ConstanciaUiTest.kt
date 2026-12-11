@@ -750,14 +750,22 @@ class ConstanciaUiTest {
     @Test
     fun varredura_mais_syncEAjustes() {
         composeRule.onNodeWithTag("tab_MAIS").performClick()
-        // Sincronização é placeholder honesto: avisa "em breve".
+        // Agrupado: cada ajuste é uma linha recolhida com valor;
+        // expandir a do modo férias mostra o interruptor e o texto.
+        openMaisItem("mais_ajuste_ferias")
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            composeRule.onAllNodesWithText(
+                "Pausa a meta e todos os hábitos",
+                substring = true,
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        shot("36_mais_ajustes")
+        // Sincronização (fim discreto da aba) é placeholder honesto:
+        // avisa "em breve".
         openMaisItem("mais_sync")
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("Disponível em breve")
         }
-        // Ajustes expande e mostra o modo férias.
-        awaitTextReal("Modo férias")
-        shot("36_mais_ajustes")
     }
 
     @Test
@@ -1458,15 +1466,10 @@ class ConstanciaUiTest {
         ) as android.app.NotificationManager
         nm.cancelAll()
         composeRule.onNodeWithTag("tab_MAIS").performClick()
-        // Primeiro a caça traz o cartão para a COMPOSIÇÃO (a lista da
-        // Mais só compõe perto da viewport; sem rolar, nem o texto
-        // "Ativadas" existe na árvore).
-        var tries = 0
-        while (!nodesWithTag("notif_status_card") && tries < 14) {
-            device.swipe(160, 470, 160, 300, 12)
-            composeRule.waitForIdle()
-            tries++
-        }
+        // Agrupado: as notificações moram dentro da linha recolhida
+        // "Notificações do aparelho" — rola até ela e expande; só
+        // então o cartão (e o botão de teste) entra na composição.
+        openMaisItem("mais_ajuste_notificacoes")
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWithTag("notif_status_card")
         }
@@ -2753,6 +2756,55 @@ class ConstanciaUiTest {
             .assertIsDisplayed()
         composeRule.onNodeWithTag("detail_excluir").assertIsDisplayed()
         shot("91_detalhe_rodape")
+    }
+
+    @Test
+    fun roteiro52_maisAgrupado_secoesELinhasDeAjuste() {
+        // Agrupado (2026-12-11, variante aprovada na prévia): perfil
+        // e Pro compactos, destinos em "Seu dia"/"Progresso" e
+        // Ajustes como linhas recolhidas com valor que expandem no
+        // lugar; Telas iniciais e Sincronização no fim discreto.
+        composeRule.onNodeWithTag("tab_MAIS").performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("Seu dia")
+        }
+        composeRule.onNodeWithTag("mais_diario").assertExists()
+        composeRule.onNodeWithTag("mais_calendario").assertExists()
+        shot("92_mais_agrupado_topo")
+        awaitTextReal("Progresso")
+        composeRule.onNodeWithTag("mais_progresso").assertExists()
+        composeRule.onNodeWithTag("mais_desafios").assertExists()
+        awaitTextReal("Ajustes")
+        // Recolhido de verdade: o stepper da meta não existe ainda e
+        // a linha mostra o valor padrão.
+        org.junit.Assert.assertFalse(nodesWith("Meta diária"))
+        org.junit.Assert.assertTrue(nodesWith("Desligada"))
+        // Expandir Metas e subir a meta diária: o valor da linha
+        // atualiza junto.
+        openMaisItem("mais_ajuste_metas")
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("meta_diaria_mais")
+        }
+        composeRule.onNodeWithTag("meta_diaria_mais")
+            .performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith("1 por dia")
+        }
+        composeRule.onNodeWithTag("mais_ajuste_metas").performScrollTo()
+        composeRule.waitForIdle()
+        shot("93_mais_metas_expandida")
+        // Fim discreto: Telas iniciais e Sincronização rolando.
+        awaitTextReal("Telas iniciais")
+        var tries = 0
+        while (!nodesWithTag("mais_sync") && tries < 8) {
+            device.swipe(160, 470, 160, 300, 12)
+            composeRule.waitForIdle()
+            tries++
+        }
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWithTag("mais_sync")
+        }
+        composeRule.onNodeWithTag("mais_onboarding").assertExists()
     }
 }
 
