@@ -484,7 +484,7 @@ fun TodoRow(
                             Icons.Filled.Delete,
                             contentDescription = "Excluir tarefa",
                             tint = extra.ink3,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(15.dp),
                         )
                     }
                 }
@@ -1052,11 +1052,11 @@ private fun DetailRow(
             modifier = Modifier.fillMaxWidth()
                 .testTag(tag)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 11.dp),
+                .padding(horizontal = 8.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(26.dp)
                     .background(scheme.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1067,17 +1067,17 @@ private fun DetailRow(
                     modifier = Modifier.size(17.dp),
                 )
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(7.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium
-                    .copy(fontSize = 13.5.sp),
+                    .copy(fontSize = 13.sp),
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium
-                    .copy(fontSize = 12.5.sp),
+                    .copy(fontSize = 12.sp),
                 fontWeight = if (valueActive) {
                     FontWeight.SemiBold
                 } else {
@@ -1091,7 +1091,7 @@ private fun DetailRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.End,
-                modifier = Modifier.padding(start = 8.dp).weight(1f),
+                modifier = Modifier.padding(start = 6.dp).weight(1f),
             )
             Spacer(Modifier.width(4.dp))
             Icon(
