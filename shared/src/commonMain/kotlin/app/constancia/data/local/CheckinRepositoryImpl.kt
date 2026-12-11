@@ -77,6 +77,15 @@ class CheckinRepositoryImpl(private val db: ConstanciaDb) : CheckinRepository {
         quantity: Double,
     ): Unit = withContext(Dispatchers.Default) {
         if (dateYmd > todayYmd()) return@withContext // A2: futuro é prévia
+        // Auditoria 2026-12-11: quantidade zero não é registro —
+        // descer até o piso apaga o check-in em vez de deixar um
+        // "feito de zero" gravado (que ainda apagava o pulo do dia).
+        if (quantity <= 0.0) {
+            queries.deleteCheckin(habitId, dateYmd)
+            syncLinkedTasks(habitId, dateYmd, false)
+            refreshCycleCompletion(habitId)
+            return@withContext
+        }
         // Registrar quantidade é progresso: o dia sai do estado "pulado".
         queries.upsertCheckin(
             newId(), habitId, dateYmd, quantity,
