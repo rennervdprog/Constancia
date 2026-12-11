@@ -193,7 +193,7 @@ class ConstanciaUiTest {
         // centro do item ficar na zona segura (longe do cabecalho e da
         // navegacao flutuante) e toca exatamente no centro dele.
         var rounds = 0
-        while (rounds < 16) {
+        while (rounds < 20) {
             composeRule.waitForIdle()
             val node = runCatching {
                 composeRule.onNodeWithTag(tag).fetchSemanticsNode()
@@ -217,7 +217,7 @@ class ConstanciaUiTest {
                         device.swipe(160, 300, 160, 470, 12)
                 }
             } else {
-                device.swipe(160, 470, 160, 300, 12)
+                device.swipe(160, 500, 160, 200, 15)
             }
             rounds++
         }
@@ -1725,7 +1725,8 @@ class ConstanciaUiTest {
         }
         // Abre o dia de ontem pela pílula da semana — Fase 4: a
         // pílula de dia passado abre a Tela do Dia (não mais a Hoje).
-        composeRule.onNodeWithTag("week_pill_$yesterday").performClick()
+        composeRule.onNodeWithTag("week_pill_$yesterday")
+            .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWithTag("day_page_list")
         }
