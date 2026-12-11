@@ -362,7 +362,11 @@ internal class TasksStateHolder(
                                 kotlinx.datetime.TimeZone.currentSystemDefault(),
                             ).hour,
                     ),
-                    dueDate = parse.dueDate?.toYmd() ?: defaultDue,
+                    // Auditoria 2026-12-11: repetição sem data nunca
+                    // repetia (a próxima ocorrência exige prazo). Como
+                    // no formulário, a série sem data começa hoje.
+                    dueDate = parse.dueDate?.toYmd() ?: defaultDue
+                        ?: if (parse.repeat != null) today else null,
                     dueTime = parse.dueTime,
                     repeatRule = parse.repeat?.let { repeatLabel(it) } ?: "",
                     repeatSpec = parse.repeat?.let { encodeRepeatSpec(it) } ?: "",
