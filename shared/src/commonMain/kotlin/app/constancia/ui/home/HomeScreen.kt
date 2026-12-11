@@ -1578,8 +1578,15 @@ private fun HabitSessionRow(
                     target = habit.targetQuantity,
                     unit = habit.quantityUnit,
                     onDecrease = {
-                        val next = (currentQty - habit.quantityStep).coerceAtLeast(0.0)
-                        scope.launch { deps.checkins.setQuantity(habit.id, dateYmd, next) }
+                        // Auditoria 2026-12-11: "−" com zero criava
+                        // registro feito-de-zero e apagava o pulo.
+                        if (currentQty > 0.0) {
+                            val next = (currentQty - habit.quantityStep)
+                                .coerceAtLeast(0.0)
+                            scope.launch {
+                                deps.checkins.setQuantity(habit.id, dateYmd, next)
+                            }
+                        }
                     },
                     onIncrease = {
                         // Teto na meta (a aba Hábitos já tinha; a Hoje
