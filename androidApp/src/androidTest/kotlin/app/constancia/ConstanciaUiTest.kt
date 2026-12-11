@@ -2702,9 +2702,12 @@ class ConstanciaUiTest {
             .performScrollTo()
         composeRule.waitForIdle()
         shot("89_detalhe_organizado")
-        // Reagendar expande com os dois grupos.
-        composeRule.onNodeWithTag("detail_row_reagendar").performScrollTo()
-            .performClick()
+        // Reagendar expande com os dois grupos. Rola até o rodapé
+        // antes: o centro da linha nasce atrás da navegação flutuante
+        // e o clique semântico cairia nela.
+        composeRule.onNodeWithTag("detail_excluir").performScrollTo()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("detail_row_reagendar").performClick()
         composeRule.waitForIdle()
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("A partir de hoje")
@@ -2717,8 +2720,9 @@ class ConstanciaUiTest {
         composeRule.waitForIdle()
         shot("90_detalhe_reagendar_expandido")
         // Prioridade definida direto na linha (sem ciclo): Alta vira P1.
-        composeRule.onNodeWithTag("detail_row_prioridade").performScrollTo()
-            .performClick()
+        composeRule.onNodeWithTag("detail_excluir").performScrollTo()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("detail_row_prioridade").performClick()
         composeRule.waitForIdle()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Alta") }
         composeRule.onNodeWithText("Alta").performScrollTo()
