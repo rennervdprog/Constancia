@@ -2698,12 +2698,14 @@ class ConstanciaUiTest {
         // Recolhido de verdade: nada de dentro das linhas existe.
         org.junit.Assert.assertFalse(nodesWith("Fim de semana"))
         org.junit.Assert.assertFalse(nodesWith("Na hora"))
-        composeRule.onNodeWithTag("detail_adiar_amanha")
+        composeRule.onNodeWithTag("detail_row_prioridade")
             .performScrollTo()
         composeRule.waitForIdle()
         shot("89_detalhe_organizado")
         // Reagendar expande com os dois grupos.
-        tapTagAtCenter("detail_row_reagendar")
+        composeRule.onNodeWithTag("detail_row_reagendar").performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
         composeRule.waitUntil(timeoutMillis = 8000) {
             nodesWith("A partir de hoje")
         }
@@ -2715,7 +2717,9 @@ class ConstanciaUiTest {
         composeRule.waitForIdle()
         shot("90_detalhe_reagendar_expandido")
         // Prioridade definida direto na linha (sem ciclo): Alta vira P1.
-        tapTagAtCenter("detail_row_prioridade")
+        composeRule.onNodeWithTag("detail_row_prioridade").performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Alta") }
         composeRule.onNodeWithText("Alta").performScrollTo()
             .performClick()
