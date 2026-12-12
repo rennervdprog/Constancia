@@ -355,19 +355,38 @@ class AuditoriaHabitos2UiTest {
      * por posição: linhas agrupadas pelo y, índice pelo x dentro da
      * linha. Só usado com a folha sobre a aba Hábitos (a Hoje tem a
      * faixa da semana com as mesmas letras atrás da folha).
+     *
+     * Agrupamento pela posição SEM recorte (positionInRoot + size),
+     * nunca por boundsInRoot: boundsInRoot é recortado pela viewport
+     * da folha (Column com verticalScroll), então a fileira abaixo
+     * da dobra colapsa no y da borda inferior e as duas fileiras
+     * viram uma só no agrupamento (falha do CI 48900963241:
+     * expected:<2> but was:<1>). A folha compõe tudo de uma vez —
+     * frequência (DAYS_OF_WEEK) e descanso (toda frequência menos
+     * WEEKLY_X) existem na árvore mesmo fora da dobra; quem rola até
+     * a letra alvo é o performScrollTo antes do clique.
      */
     private fun tapDayLetter(rowIndex: Int, indexInRow: Int, expectedRows: Int) {
         val letters = listOf("D", "S", "T", "Q")
-        val found = letters.flatMap { letter ->
+        fun letterNodes() = letters.flatMap { letter ->
             composeRule.onAllNodesWithText(letter).fetchSemanticsNodes()
         }
+        // Espera a frequência pedida compor (trocar de frequência
+        // insere/remove uma fileira inteira de 7 letras).
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            letterNodes().size == expectedRows * 7
+        }
+        fun centerY(
+            node: androidx.compose.ui.semantics.SemanticsNode,
+        ): Float = node.positionInRoot.y + node.size.height / 2f
+        fun centerX(
+            node: androidx.compose.ui.semantics.SemanticsNode,
+        ): Float = node.positionInRoot.x + node.size.width / 2f
         val rows = mutableListOf<MutableList<androidx.compose.ui.semantics.SemanticsNode>>()
-        found.sortedBy { it.boundsInRoot.center.y }.forEach { node ->
+        letterNodes().sortedBy { centerY(it) }.forEach { node ->
             val row = rows.lastOrNull()
             if (row == null ||
-                kotlin.math.abs(
-                    node.boundsInRoot.center.y - row.first().boundsInRoot.center.y,
-                ) > 24f
+                kotlin.math.abs(centerY(node) - centerY(row.first())) > 24f
             ) {
                 rows.add(mutableListOf(node))
             } else {
@@ -375,16 +394,28 @@ class AuditoriaHabitos2UiTest {
             }
         }
         org.junit.Assert.assertEquals(expectedRows, rows.size)
-        rows.forEach { row -> row.sortBy { it.boundsInRoot.center.x } }
+        rows.forEach { row -> row.sortBy { centerX(it) } }
         org.junit.Assert.assertEquals(7, rows[rowIndex].size)
+        // Identidade das fileiras pelo título da seção: a frequência
+        // fica acima de "Dias de descanso" e o descanso, abaixo dele
+        // (com uma fileira só, ela é a do descanso).
+        val restTitleY = centerY(
+            composeRule.onNodeWithText("Dias de descanso")
+                .fetchSemanticsNode(),
+        )
+        if (expectedRows == 2) {
+            org.junit.Assert.assertTrue(centerY(rows[0].first()) < restTitleY)
+            org.junit.Assert.assertTrue(centerY(rows[1].first()) > restTitleY)
+        } else {
+            org.junit.Assert.assertTrue(centerY(rows[0].first()) > restTitleY)
+        }
         val targetId = rows[rowIndex][indexInRow].id
         val interaction = letters.flatMap { letter ->
             val all = composeRule.onAllNodesWithText(letter)
             (0 until all.fetchSemanticsNodes().size).map { all[it] }
         }.first { it.fetchSemanticsNode().id == targetId }
-        // A folha compõe tudo (Column com scroll), mas a linha do
-        // descanso pode nascer abaixo da dobra: rolar até a letra
-        // antes do clique, senão o gesto cai fora da viewport.
+        // Rolar a folha até a letra alvo antes do clique, senão o
+        // gesto cai fora da viewport da folha.
         interaction.performScrollTo().performClick()
         composeRule.waitForIdle()
     }
