@@ -144,6 +144,9 @@ internal fun TaskRowItem(
     deps: AppDeps,
     scope: CoroutineScope,
     onCompleted: (CompletionReversal?) -> Unit,
+    onDeleted: (app.constancia.model.TaskDeletion?) -> Unit = {},
+    listName: String? = null,
+    listColorHex: Long? = null,
 ) {
     if (task.id.startsWith("hist:")) {
         // R1.1: ocorrência do histórico sem linha viva — registro
@@ -161,6 +164,8 @@ internal fun TaskRowItem(
             onDelete = {},
             onReschedule = {},
             actionsEnabled = false,
+            listName = listName,
+            listColorHex = listColorHex,
         )
         return
     }
@@ -173,6 +178,9 @@ internal fun TaskRowItem(
         deps = deps,
         scope = scope,
         onCompleted = onCompleted,
+        onDeleted = onDeleted,
+        listName = listName,
+        listColorHex = listColorHex,
     )
 }
 
