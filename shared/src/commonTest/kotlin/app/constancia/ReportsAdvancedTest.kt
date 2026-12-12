@@ -179,6 +179,15 @@ class ReportsAdvancedTest {
         assertNull(sleepLagPattern(skewed, sleepTasks(), TODAY))
     }
 
+    @Test
+    fun sleepLag_nullWithoutComparableConclusion() {
+        // Auditoria Hoje 2026-12-12: sono registrado sem humor e
+        // sem tarefas não sustenta conclusão — antes o cartão da
+        // Hoje aparecia com corpo vazio.
+        val noMood = sleepDiary().map { it.copy(mood = null) }
+        assertNull(sleepLagPattern(noMood, emptyList(), TODAY))
+    }
+
     // -- Hábito da manhã × dia -----------------------------------------------
 
     @Test
