@@ -276,6 +276,24 @@ UPDATE habit SET archived = 0 WHERE id = ?;
 deleteHabit:
 DELETE FROM habit WHERE id = ?;
 
+-- Desfazer exclusão (2026-12-12): limpar filhos antes de regravar o
+-- snapshot (vale com FK ligada ou não).
+deleteCheckinsForHabit:
+DELETE FROM checkin WHERE habit_id = ?;
+
+deleteRecordsForHabit:
+DELETE FROM habit_record WHERE habit_id = ?;
+
+deleteCyclesForHabit:
+DELETE FROM habit_cycle WHERE habit_id = ?;
+
+deletePauseIntervalsForHabit:
+DELETE FROM pause_interval WHERE habit_id = ?;
+
+insertPauseInterval:
+INSERT INTO pause_interval(id, habit_id, start_date, end_date)
+VALUES(?, ?, ?, ?);
+
 -- Intervalos de pausa
 selectPauseIntervalsForHabit:
 SELECT * FROM pause_interval WHERE habit_id = ? ORDER BY start_date ASC;
@@ -388,6 +406,12 @@ VALUES(?, ?, ?, ?, ?);
 
 deleteTaskList:
 DELETE FROM task_list WHERE id = ?;
+
+renameTaskList:
+UPDATE task_list SET name = ? WHERE id = ?;
+
+setTaskHabit:
+UPDATE task_item SET habit_id = ? WHERE id = ?;
 
 setTaskList:
 UPDATE task_item SET list_id = ? WHERE id = ?;
