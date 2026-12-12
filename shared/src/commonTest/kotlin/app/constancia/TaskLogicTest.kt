@@ -55,6 +55,7 @@ class TaskLogicTest {
         repeatRule: String = "",
         habitId: String? = null,
         subtasks: List<Subtask> = emptyList(),
+        completedAt: String? = null,
     ) = TaskItem(
         id = id,
         title = title,
@@ -68,6 +69,7 @@ class TaskLogicTest {
         repeatRule = repeatRule,
         habitId = habitId,
         subtasks = subtasks,
+        completedAt = completedAt,
     )
 
     @Test
@@ -164,13 +166,20 @@ class TaskLogicTest {
     }
 
     // Lote 1: progresso do dia = feitas hoje sobre (feitas hoje +
-    // atrasadas + hoje). "Feitas hoje" inclui prazo de ontem (é a
-    // definição existente); feita de amanhã ou sem data não conta.
+    // atrasadas + hoje). Desde 2026-12-12 "feitas hoje" é pelo dia
+    // da CONCLUSÃO: a atrasada concluída hoje conta; prazo de hoje
+    // concluído ontem, não.
     @Test
     fun dayProgressCountsDoneTodayOverdueAndToday() {
         val tasks = listOf(
-            task("d1", dueDate = "2026-10-20", done = true),
-            task("d2", dueDate = "2026-10-19", done = true),
+            task(
+                "d1", dueDate = "2026-10-20", done = true,
+                completedAt = "2026-10-20T09:00:00Z",
+            ),
+            task(
+                "d2", dueDate = "2026-10-19", done = true,
+                completedAt = "2026-10-20T10:00:00Z",
+            ),
             task("o1", dueDate = "2026-10-19"),
             task("t1", dueDate = "2026-10-20"),
             task("t2", dueDate = "2026-10-20"),
@@ -180,6 +189,32 @@ class TaskLogicTest {
         val progress = dayProgress(tasks, today)
         assertEquals(2, progress.done)
         assertEquals(5, progress.total)
+    }
+
+    @Test
+    fun doneTodayCountsByCompletionDayNotDueDate() {
+        // Recomendação aprovada 2026-12-12: concluir hoje uma tarefa
+        // com prazo amanhã entra nas Feitas hoje; prazo hoje
+        // concluída ontem não entra; sem data concluída hoje entra.
+        val tasks = listOf(
+            task(
+                "amanha", dueDate = "2026-10-21", done = true,
+                completedAt = "2026-10-20T08:00:00Z",
+            ),
+            task(
+                "ontem", dueDate = "2026-10-20", done = true,
+                completedAt = "2026-10-19T08:00:00Z",
+            ),
+            task(
+                "semData", dueDate = null, done = true,
+                completedAt = "2026-10-20T11:00:00Z",
+            ),
+            task("aberta", dueDate = "2026-10-20"),
+        )
+        assertEquals(
+            listOf("amanha", "semData"),
+            doneTodayTasks(tasks, today).map { it.id },
+        )
     }
 
     @Test
