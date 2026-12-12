@@ -329,6 +329,40 @@ data class HabitCheckinReversal(
  * a ocorrência gerada (apagar), o snapshot no histórico (apagar), o
  * check-in de hábito gerado (reverter) e o estado das subtarefas.
  */
+/**
+ * Recomendação aprovada 2026-12-12: excluir é imediato + Desfazer
+ * (sem confirmação). Estes pacotes guardam o snapshot COMPLETO do que
+ * foi apagado para o desfazer restaurar exatamente — mesmos ids,
+ * subtarefas/lembretes/check-ins/ciclos/diário e vínculos.
+ * [childCreatedAt] preserva o created_at das linhas filhas por id.
+ */
+data class TaskDeletion(
+    val task: TaskItem,
+    val createdAt: String,
+    val sortOrder: Long,
+    val childCreatedAt: Map<String, String> = emptyMap(),
+)
+
+data class HabitDeletion(
+    val habit: Habit,
+    val archived: Boolean,
+    val checkins: List<Checkin> = emptyList(),
+    val records: List<HabitRecord> = emptyList(),
+    val cycles: List<HabitCycle> = emptyList(),
+    val pauseIntervals: List<PauseInterval> = emptyList(),
+    val reminders: List<HabitReminder> = emptyList(),
+    /** Tarefas vinculadas (habit_id) — o vínculo volta no desfazer. */
+    val linkedTaskIds: List<String> = emptyList(),
+    val childCreatedAt: Map<String, String> = emptyMap(),
+)
+
+data class TaskListDeletion(
+    val list: TaskList,
+    val createdAt: String,
+    /** Tarefas que estavam na lista — voltam p/ ela no desfazer. */
+    val taskIds: List<String> = emptyList(),
+)
+
 data class CompletionReversal(
     val taskId: String,
     val taskTitle: String,
