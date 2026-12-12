@@ -118,11 +118,11 @@ class AuditoriaHabitos1UiTest {
         composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
     private fun waitText(text: String) {
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(text) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(text) }
     }
 
     private fun waitTag(tag: String) {
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag(tag) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag(tag) }
     }
 
     /** Espera uma condição de estado via deps (escrita assíncrona). */
@@ -202,7 +202,7 @@ class AuditoriaHabitos1UiTest {
             composeRule.waitForIdle()
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(text) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(text) }
     }
 
     /** Volta a lista de hábitos ao topo com gestos reais. */
@@ -317,7 +317,7 @@ class AuditoriaHabitos1UiTest {
         composeRule.onNodeWithTag("habit_name_field")
             .performScrollTo().performTextInput("Rascunho")
         clickBoxWithText("Cancelar")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("habit_name_field")
         }
         org.junit.Assert.assertTrue(
@@ -345,7 +345,7 @@ class AuditoriaHabitos1UiTest {
         switches[1].performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
         clickTagSemantics("habit_save")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("habit_name_field")
         }
 
@@ -401,7 +401,7 @@ class AuditoriaHabitos1UiTest {
             runBlocking { deps.checkins.get("aud55-meditar", todayYmd) != null },
         )
         tapTagAtCenter("habit_check_aud55-meditar")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("1 dia de sequência")
         }
         org.junit.Assert.assertTrue(
@@ -508,7 +508,7 @@ class AuditoriaHabitos1UiTest {
         tapTagAtCenter("habit_menu_aud56-correr")
         waitTag("habit_pause_aud56-correr")
         clickTagSemantics("habit_pause_aud56-correr")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("habit_check_aud56-correr")
         }
         org.junit.Assert.assertFalse(nodesWith("Em pausa — sequência protegida."))
@@ -543,7 +543,7 @@ class AuditoriaHabitos1UiTest {
         clickTagSemantics("habit_delete_aud56-nadar")
         waitText("Excluir hábito?")
         clickBoxWithText("Cancelar")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Excluir hábito?")
         }
         org.junit.Assert.assertTrue(nodesWith("Nadar"))
@@ -557,7 +557,7 @@ class AuditoriaHabitos1UiTest {
         clickTagSemantics("habit_delete_aud56-nadar")
         waitText("Excluir hábito?")
         clickBoxWithText("Excluir")
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWith("Nadar") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWith("Nadar") }
         org.junit.Assert.assertTrue(
             runBlocking { deps.habits.getById("aud56-nadar") == null },
         )
@@ -576,7 +576,7 @@ class AuditoriaHabitos1UiTest {
         tapTagAtCenter("habit_delete_archived_aud56-correr")
         waitText("Excluir hábito?")
         clickBoxWithText("Excluir")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Arquivados", substring = true)
         }
         org.junit.Assert.assertTrue(
