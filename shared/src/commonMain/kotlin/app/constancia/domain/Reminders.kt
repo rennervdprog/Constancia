@@ -211,3 +211,34 @@ fun missedReminders(
         }
     }.sortedBy { it.instantMillis }
 }
+
+/**
+ * Recomendação aprovada 2026-12-12: lembrete relativo sem data não
+ * pode virar lembrete morto silencioso. Com horário, ele ancora no
+ * horário de HOJE (vira absoluto: hoje + horário − deslocamento);
+ * sem data nem horário, é descartado e quem chama avisa o usuário.
+ * Com data, a lista volta intacta. Retorna (specs finais, descartou?).
+ */
+fun resolveReminderSpecs(
+    specs: List<ReminderSpec>,
+    dueDate: String?,
+    dueTime: String?,
+    today: kotlinx.datetime.LocalDate,
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): Pair<List<ReminderSpec>, Boolean> {
+    if (dueDate != null) return specs to false
+    val relatives = specs.filter { it.type == ReminderType.RELATIVE }
+    if (relatives.isEmpty()) return specs to false
+    val time = parseTimeOrNull(dueTime)
+        ?: return specs.filter { it.type != ReminderType.RELATIVE } to true
+    val base = LocalDateTime(today, time)
+        .toInstant(timeZone)
+        .toEpochMilliseconds()
+    val anchored = relatives.map { spec ->
+        ReminderSpec(
+            ReminderType.ABSOLUTE,
+            atMillis = base - (spec.minuteOffset ?: 0).toLong() * 60_000L,
+        )
+    }
+    return (specs.filter { it.type != ReminderType.RELATIVE } + anchored) to false
+}
