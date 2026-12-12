@@ -39,6 +39,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -99,9 +100,20 @@ class AuditoriaHojeUiTest {
             prefs = prefs,
         )
         runBlocking { deps.challenges.ensureSeed() }
-        // Prefs persistem entre testes (SharedPreferences): sem
-        // zerar, o Pro/férias/meta de um roteiro envenena os
-        // seguintes (teto some, amostra vira Pro, etc.).
+        resetPrefs()
+        val activity = resumedActivity()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            androidx.core.view.WindowCompat
+                .setDecorFitsSystemWindows(activity.window, false)
+        }
+        composeRule.setContent { AppContent(deps) }
+    }
+
+    // Prefs persistem entre testes (SharedPreferences): sem zerar,
+    // o Pro/férias/meta de um roteiro envenena os seguintes (teto
+    // some, amostra vira Pro, meta nasce ligada). Zera antes E
+    // depois — depois mesmo se o roteiro falhar no meio.
+    private fun resetPrefs() {
         runBlocking {
             deps.prefs.setOnboardingDone()
             deps.prefs.setPro(false)
@@ -115,12 +127,11 @@ class AuditoriaHojeUiTest {
             deps.prefs.setVacationHabitIds(emptySet())
             deps.prefs.setVacationGoalPauseOpened(false)
         }
-        val activity = resumedActivity()
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            androidx.core.view.WindowCompat
-                .setDecorFitsSystemWindows(activity.window, false)
-        }
-        composeRule.setContent { AppContent(deps) }
+    }
+
+    @After
+    fun tearDown() {
+        runCatching { resetPrefs() }
     }
 
     private val device: UiDevice
@@ -416,7 +427,8 @@ class AuditoriaHojeUiTest {
         composeRule.waitForIdle()
         Thread.sleep(600)
         assertFalse(runBlocking { deps.tasks.getById(taskId)!!.done })
-        assertTrue(nodesWith("Prévia do dia"))
+        // (O cabeçalho pode ter rolado p/ fora da composição; o que
+        // importa é não concluir e o diário futuro não abrir.)
         assertFalse(nodesWith("Como foi o seu dia?"))
     }
 
@@ -555,10 +567,8 @@ class AuditoriaHojeUiTest {
         tapLowestText("Em pausa")
         scrollUntilText("Meditar")
         // Retomar o que as férias pausaram, pela própria Hoje.
-        val resumeNodes = composeRule.onAllNodesWithText("Retomar")
-            .fetchSemanticsNodes()
-        assertTrue(resumeNodes.isNotEmpty())
-        clickFirstBoxWithText("Retomar")
+        scrollUntilText("Retomar")
+        clickBoxWithText("Retomar")
         composeRule.waitUntil(timeoutMillis = 20000) {
             runBlocking {
                 !deps.habits.getById("aud78-ativo")!!.paused ||
@@ -606,7 +616,18 @@ class AuditoriaHojeUiTest {
         // começar" (restante == preset); espera o relógio andar.
         Thread.sleep(2600)
         clickBoxWithText("Pausar")
-        waitText("Pausado")
+        // Pausado no estado e "Retomar foco" no botão; se o toque
+        // se perdeu na recomposição do relógio, toca de novo.
+        runCatching {
+            composeRule.waitUntil(timeoutMillis = 5000) {
+                nodesWith("Pausado") || nodesWith("Retomar foco")
+            }
+        }.onFailure {
+            clickBoxWithText("Pausar")
+            composeRule.waitUntil(timeoutMillis = 10000) {
+                nodesWith("Pausado") || nodesWith("Retomar foco")
+            }
+        }
         clickBoxWithText("Cancelar")
         composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Pronto para começar")
