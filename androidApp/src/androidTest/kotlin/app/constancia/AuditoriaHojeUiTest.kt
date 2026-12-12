@@ -613,8 +613,10 @@ class AuditoriaHojeUiTest {
         clickBoxWithText("Iniciar foco")
         waitText("Focando…")
         // Pausar antes do 1º segundo volta p/ "Pronto para
-        // começar" (restante == preset); espera o relógio andar.
-        Thread.sleep(2600)
+        // começar" (restante == preset); avança o relógio do
+        // Compose (o delay do timer não anda com Thread.sleep).
+        composeRule.mainClock.advanceTimeBy(3000)
+        composeRule.waitForIdle()
         clickBoxWithText("Pausar")
         // Pausado no estado e "Retomar foco" no botão; se o toque
         // se perdeu na recomposição do relógio, toca de novo.
