@@ -320,7 +320,11 @@ class RecomendacoesUiTest {
             val faculdade = deps.tasks.addTaskList("Faculdade")
             deps.tasks.addTaskList("Trabalho")
             val id = deps.tasks.add(
-                NewTask(title = "Estudar", listId = faculdade),
+                NewTask(
+                    title = "Estudar",
+                    dueDate = todayYmd(),
+                    listId = faculdade,
+                ),
             )
             faculdade to id
         }
@@ -392,8 +396,6 @@ class RecomendacoesUiTest {
         // Visão Entrada (projeto): as duas aparecem; a da lista
         // mostra o selo com o nome da lista.
         clickTagSemantics("view_chip_ENTRADA")
-        waitTag("task_list_chip")
-        waitText("Faculdade")
 
         // Contagem dos Próximos (2) cabe dentro do segmento em 320dp:
         // o nó do número fica dentro dos limites do chip.
@@ -416,6 +418,16 @@ class RecomendacoesUiTest {
             "contagem cortada: número $nb fora do segmento $cb",
             nb.left >= cb.left - 1f && nb.right <= cb.right + 1f,
         )
+        // Selo da lista na linha (rola um pouco se nasceu abaixo da
+        // dobra — a lista não compõe fora da tela).
+        var tries = 0
+        while (!nodesWithTag("task_list_chip") && tries < 6) {
+            device.swipe(160, 470, 160, 340, 12)
+            composeRule.waitForIdle()
+            tries++
+        }
+        waitTag("task_list_chip")
+        waitText("Faculdade")
         shot("104_lista_na_linha_e_proximos_320")
     }
 
