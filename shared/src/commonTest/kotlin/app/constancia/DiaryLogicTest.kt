@@ -10,6 +10,7 @@ import app.constancia.domain.completionRateLast30
 import app.constancia.domain.promptFor
 import app.constancia.domain.promptIndexFor
 import app.constancia.domain.weekFractions
+import app.constancia.domain.weekDoneCount
 import app.constancia.domain.weekMissedDays
 import app.constancia.model.Checkin
 import app.constancia.model.CheckinStatus
@@ -190,8 +191,8 @@ class DiaryLogicTest {
         val checkins = listOf(checkin("h1", "2026-10-19"))
         val grid = heatGrid(h, checkins, today)
         val lastWeek = grid.last()
-        assertEquals(HeatCell.DONE, lastWeek[1]) // segunda 19 feita (pausado agora)
-        assertEquals(HeatCell.OFF, lastWeek[2]) // terça 20: pausado, nada feito
+        assertEquals(HeatCell.DONE, lastWeek[0]) // segunda 19 feita (pausado agora)
+        assertEquals(HeatCell.OFF, lastWeek[1]) // terça 20: pausado, nada feito
     }
 
     @Test
@@ -207,17 +208,68 @@ class DiaryLogicTest {
     }
 
     @Test
+    fun completionRateWeeklyHabitCountsWeeklyTargetNotCalendarDays() {
+        // Recomendação aprovada 2026-12-12: hábito 3×/semana feito
+        // sempre ≈ 100% (antes travava em ~43%: devido todo dia).
+        val h = habit().copy(
+            frequencyType = FrequencyType.WEEKLY_X, weeklyTarget = 3,
+        )
+        val dates = listOf(
+            "2026-09-22", "2026-09-23", "2026-09-24",
+            "2026-09-28", "2026-09-30", "2026-10-02",
+            "2026-10-05", "2026-10-07", "2026-10-09",
+            "2026-10-12", "2026-10-14", "2026-10-16",
+            "2026-10-19", "2026-10-20", "2026-10-21",
+        )
+        val checkins = dates.map { checkin("h1", it) }
+        assertEquals(1.0, completionRateLast30(listOf(h), checkins, today))
+        // Check-in extra além da meta não passa de 100%.
+        val extra = checkins + listOf(
+            checkin("h1", "2026-09-25"), checkin("h1", "2026-09-26"),
+        )
+        assertEquals(1.0, completionRateLast30(listOf(h), extra, today))
+        // Metade da meta na última semana derruba a taxa.
+        val partial = checkins.dropLast(2)
+        assertTrue(
+            completionRateLast30(listOf(h), partial, today) < 1.0,
+        )
+    }
+
+    @Test
+    fun sundayBelongsToSameWeekInGridAndWeekCount() {
+        // Recomendação aprovada 2026-12-12: no domingo, bolinhas e
+        // "X de Y" contam a mesma semana seg–dom.
+        val h = habit()
+        val sunday = LocalDate(2026, 10, 25)
+        val checkins = listOf(
+            checkin("h1", "2026-10-19"), // segunda
+            checkin("h1", "2026-10-25"), // domingo (hoje)
+        )
+        val lastWeek = heatGrid(h, checkins, sunday).last()
+        assertEquals(HeatCell.DONE, lastWeek[0]) // segunda
+        assertEquals(HeatCell.DONE, lastWeek[6]) // domingo fecha a semana
+        assertEquals(
+            2,
+            weekDoneCount(
+                setOf("2026-10-19", "2026-10-25"), "2026-10-25",
+            ),
+        )
+    }
+
+    @Test
     fun heatGridHas18WeeksAndMarksTodayDone() {
         val h = habit()
         val checkins = listOf(checkin("h1", "2026-10-21"), checkin("h1", "2026-10-19"))
         val grid = heatGrid(h, checkins, today)
         assertEquals(18, grid.size)
         assertTrue(grid.all { it.size == 7 })
-        // Última coluna = semana atual (dom 18 .. sáb 24): seg=índice 1, qua=índice 3.
+        // Última coluna = semana atual seg–dom (seg 19 .. dom 25):
+        // seg=índice 0, qua=índice 2 — mesma janela do "X de Y".
         val lastWeek = grid.last()
-        assertEquals(HeatCell.DONE, lastWeek[1]) // segunda 19 feita
-        assertEquals(HeatCell.MISSED, lastWeek[2]) // terça 20 devida, não feita
-        assertEquals(HeatCell.DONE, lastWeek[3]) // hoje feito
-        assertEquals(HeatCell.FUTURE, lastWeek[4]) // quinta 22 é futuro
+        assertEquals(HeatCell.DONE, lastWeek[0]) // segunda 19 feita
+        assertEquals(HeatCell.MISSED, lastWeek[1]) // terça 20 devida, não feita
+        assertEquals(HeatCell.DONE, lastWeek[2]) // hoje feito
+        assertEquals(HeatCell.FUTURE, lastWeek[3]) // quinta 22 é futuro
+        assertEquals(HeatCell.FUTURE, lastWeek[6]) // domingo 25 fecha a semana
     }
 }
