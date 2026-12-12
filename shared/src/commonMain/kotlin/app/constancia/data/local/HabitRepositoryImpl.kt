@@ -214,6 +214,17 @@ class HabitRepositoryImpl(
             remindersOf(id).forEach { scheduler.cancelHabitReminder(it.id) }
         }
         withContext(Dispatchers.Default) {
+            // FK nem sempre está ligada (o teste de 2026-12-12
+            // provou órfãos): filhos saem explicitamente e o
+            // vínculo das tarefas é limpo, sem depender de CASCADE.
+            queries.deleteCheckinsForHabit(id)
+            queries.deleteRecordsForHabit(id)
+            queries.deleteCyclesForHabit(id)
+            queries.deletePauseIntervalsForHabit(id)
+            queries.deleteRemindersForHabit(id)
+            queries.selectAllTasks().executeAsList()
+                .filter { it.habit_id == id }
+                .forEach { queries.setTaskHabit(null, it.id) }
             queries.deleteHabit(id)
         }
     }
