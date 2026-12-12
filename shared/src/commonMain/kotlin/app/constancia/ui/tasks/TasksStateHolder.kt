@@ -20,6 +20,7 @@ import app.constancia.domain.groupByValue
 import app.constancia.domain.overdueTasks
 import app.constancia.domain.postponeTarget
 import app.constancia.domain.repeatLabel
+import app.constancia.domain.resolveReminderSpecs
 import app.constancia.domain.sortModeOf
 import app.constancia.domain.sortSmart
 import app.constancia.domain.taskCounts
@@ -28,9 +29,12 @@ import app.constancia.domain.withOccurrenceHistory
 import app.constancia.model.CompletionReversal
 import app.constancia.model.Habit
 import app.constancia.model.NewTask
+import app.constancia.model.ReminderSpec
+import app.constancia.model.ReminderType
 import app.constancia.model.SavedView
 import app.constancia.model.Session
 import app.constancia.model.TaskItem
+import app.constancia.model.TaskDeletion
 import app.constancia.model.TaskList
 import app.constancia.model.TaskOccurrence
 import app.constancia.model.TaskProject
@@ -76,7 +80,7 @@ internal class TasksStateHolder(
 
     // Fase B (R2.2): snackbar do desfazer conclusão; a tela hospeda o
     // SnackbarHost com este estado.
-    val snackbarHostState = SnackbarHostState()
+    val snackbarHostState: SnackbarHostState get() = deps.snackbarHostState
 
     // Flows coletados (antes: collectAsState com os mesmos iniciais).
     var tasks by mutableStateOf<List<TaskItem>>(emptyList())
@@ -171,6 +175,13 @@ internal class TasksStateHolder(
     var newListName by mutableStateOf("")
         private set
     var showListSheet by mutableStateOf(false)
+        private set
+    // Item 7 (2026-12-12): renomear lista personalizada.
+    var renamingList by mutableStateOf<TaskList?>(null)
+        private set
+    var renameListName by mutableStateOf("")
+        private set
+    var renameListError by mutableStateOf<String?>(null)
         private set
 
     // Fase B (R2.2): pacote de reversão da última conclusão — o botão
@@ -342,6 +353,19 @@ internal class TasksStateHolder(
         val newProject = defaultListKey?.takeIf { it.startsWith("p:") }
             ?.removePrefix("p:")?.let { runCatching { TaskProject.valueOf(it) }.getOrNull() }
             ?: TaskProject.ENTRADA
+        // Recomendação aprovada 2026-12-12: "!30m" sem data ancora
+        // no horário (hoje) ou é descartado COM aviso — nunca vira
+        // lembrete morto silencioso.
+        val effectiveDue = parse.dueDate?.toYmd() ?: defaultDue
+            ?: if (parse.repeat != null) today else null
+        val (reminderSpecs, reminderDropped) = resolveReminderSpecs(
+            specs = parse.reminderMinutes?.let {
+                listOf(ReminderSpec(ReminderType.RELATIVE, minuteOffset = it))
+            } ?: emptyList(),
+            dueDate = effectiveDue,
+            dueTime = parse.dueTime,
+            today = todayDate,
+        )
         scope.launch {
             deps.tasks.add(
                 app.constancia.model.NewTask(
@@ -365,17 +389,27 @@ internal class TasksStateHolder(
                     // Auditoria 2026-12-11: repetição sem data nunca
                     // repetia (a próxima ocorrência exige prazo). Como
                     // no formulário, a série sem data começa hoje.
-                    dueDate = parse.dueDate?.toYmd() ?: defaultDue
-                        ?: if (parse.repeat != null) today else null,
+                    dueDate = effectiveDue,
                     dueTime = parse.dueTime,
                     repeatRule = parse.repeat?.let { repeatLabel(it) } ?: "",
                     repeatSpec = parse.repeat?.let { encodeRepeatSpec(it) } ?: "",
-                    // R3.3 (Fase C): "!30m" vira lembrete; "por 30min"
-                    // vira a duração estimada da tarefa criada.
-                    reminderMinutesBefore = parse.reminderMinutes,
+                    // R3.3 (Fase C): "!30m" vira lembrete (resolvido
+                    // acima); "por 30min" vira a duração estimada.
+                    reminderMinutesBefore = reminderSpecs
+                        .firstOrNull { it.type == ReminderType.RELATIVE }
+                        ?.minuteOffset,
+                    reminders = reminderSpecs,
                     durationMinutes = parse.durationMinutes,
                 ),
             )
+            if (reminderDropped) {
+                snackbarHostState.showSnackbar(
+                    message = "Tarefa criada sem o lembrete: " +
+                        "lembrete relativo precisa de data ou horário.",
+                    withDismissAction = true,
+                    duration = SnackbarDuration.Long,
+                )
+            }
         }
     }
 
@@ -484,6 +518,73 @@ internal class TasksStateHolder(
             activeListKey = "l:$id"
         }
         showNewList = false
+    }
+
+    /** Excluir tarefa com desfazer (2026-12-12): snackbar global. */
+    fun onTaskDeleted(deletion: TaskDeletion?) {
+        if (deletion == null) return
+        scope.launch {
+            if (deps.showUndoSnackbar("Tarefa excluída")) {
+                deps.tasks.undoDelete(deletion)
+            }
+        }
+    }
+
+    fun openRenameList(list: TaskList) {
+        showListSheet = false
+        renamingList = list
+        renameListName = list.name
+        renameListError = null
+    }
+
+    fun closeRenameList() {
+        renamingList = null
+        renameListError = null
+    }
+
+    fun onRenameListNameChange(text: String) {
+        if (text.length <= 40) {
+            renameListName = text
+            renameListError = null
+        }
+    }
+
+    fun confirmRenameList() {
+        val list = renamingList ?: return
+        val name = renameListName.trim()
+        // Mesma validação de criar (não vazio, até 40) + duplicado:
+        // nome igual ao de outra lista ou projeto fixo confundiria o
+        // #Nome da captura rápida.
+        val normalized = name.lowercase()
+        val duplicate = taskLists.any {
+            it.id != list.id && it.name.trim().lowercase() == normalized
+        } || TaskProject.entries.any {
+            it.label.lowercase() == normalized
+        }
+        if (name.isEmpty()) {
+            renameListError = "Dê um nome à lista"
+            return
+        }
+        if (duplicate) {
+            renameListError = "Já existe uma lista com esse nome"
+            return
+        }
+        scope.launch { deps.tasks.renameTaskList(list.id, name) }
+        renamingList = null
+        renameListError = null
+    }
+
+    /** Excluir lista com desfazer: tarefas voltam p/ Entrada já. */
+    fun deleteList(list: TaskList) {
+        showListSheet = false
+        if (activeListKey == "l:${list.id}") activeListKey = null
+        scope.launch {
+            val deletion = deps.tasks.deleteTaskListWithUndo(list.id)
+                ?: return@launch
+            if (deps.showUndoSnackbar("Lista excluída")) {
+                deps.tasks.undoDeleteTaskList(deletion)
+            }
+        }
     }
 
     fun toggleExpand(taskId: String) {
