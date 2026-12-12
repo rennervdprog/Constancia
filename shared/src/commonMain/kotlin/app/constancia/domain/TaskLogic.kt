@@ -115,12 +115,16 @@ fun todayTasks(tasks: List<TaskItem>, today: LocalDate): List<TaskItem> {
     return sortByPrio(tasks.filter { !it.done && it.dueDate == todayYmd })
 }
 
-/** Seção "Feitas hoje": concluídas com prazo ontem ou hoje. */
+/**
+ * Seção "Feitas hoje": concluídas HOJE, pelo dia da conclusão
+ * (recomendação aprovada 2026-12-12) — concluir hoje uma tarefa com
+ * prazo amanhã entra; prazo hoje concluída ontem não entra. Tarefa
+ * legada sem completedAt (pré-v4) cai no prazo, como nas metas.
+ */
 fun doneTodayTasks(tasks: List<TaskItem>, today: LocalDate): List<TaskItem> {
     val todayYmd = today.toYmd()
-    val yesterdayYmd = today.minus(DatePeriod(days = 1)).toYmd()
     return tasks.filter {
-        it.done && (it.dueDate == todayYmd || it.dueDate == yesterdayYmd)
+        it.done && (it.completedAt?.take(10) ?: it.dueDate) == todayYmd
     }
 }
 
