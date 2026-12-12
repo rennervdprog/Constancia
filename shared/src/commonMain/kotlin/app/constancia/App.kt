@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -40,6 +41,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -171,6 +173,7 @@ fun AppContent(deps: AppDeps) {
                     deps,
                     screenModifier,
                     onCreateHabit = requestNewHabit,
+                    onOpenPaywall = { navigator.showPaywall = true },
                 )
                 AppTab.MAIS -> when (navigator.maisSection) {
                     MaisSection.DIARIO -> DiaryScreen(
@@ -216,6 +219,15 @@ fun AppContent(deps: AppDeps) {
                 onSelect = { navigator.navigateTo(it) },
                 onCreate = { navigator.showCreate = true },
                 modifier = Modifier.align(Alignment.BottomCenter),
+            )
+
+            // Snackbar global (2026-12-12): Desfazer de exclusão e
+            // avisos, flutuando acima da barra inferior em qualquer aba.
+            SnackbarHost(
+                hostState = deps.snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 20.dp, end = 20.dp, bottom = 118.dp),
             )
         }
         if (navigator.showCreate) {
