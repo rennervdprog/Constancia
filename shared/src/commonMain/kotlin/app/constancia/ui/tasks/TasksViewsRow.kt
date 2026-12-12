@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -126,6 +127,11 @@ internal fun LazyListScope.tasksViewsRowSection(
 ) {
     item {
         // Uma linha de controle: as quatro visões num segmentado.
+        // A7 (2026-12-12): em 320dp a contagem de "Próximos" era
+        // cortada — fonte menor, respiro menor e pesos proporcionais
+        // ao rótulo só na largura estreita; acima dela, nada muda.
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 340.dp
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -142,7 +148,8 @@ internal fun LazyListScope.tasksViewsRowSection(
                 selected = savedViewId == null && view == TaskView.HOJE,
                 tag = "view_chip_HOJE",
                 onClick = { onViewChange(TaskView.HOJE) },
-                modifier = Modifier.weight(1f),
+                compact = compact,
+                modifier = Modifier.weight(if (compact) 0.8f else 1f),
             )
             ViewSegment(
                 label = "Próximos",
@@ -150,7 +157,8 @@ internal fun LazyListScope.tasksViewsRowSection(
                 selected = savedViewId == null && view == TaskView.PROXIMOS,
                 tag = "view_chip_PROXIMOS",
                 onClick = { onViewChange(TaskView.PROXIMOS) },
-                modifier = Modifier.weight(1f),
+                compact = compact,
+                modifier = Modifier.weight(if (compact) 1.25f else 1f),
             )
             ViewSegment(
                 label = "Entrada",
@@ -158,7 +166,8 @@ internal fun LazyListScope.tasksViewsRowSection(
                 selected = savedViewId == null && view == TaskView.ENTRADA,
                 tag = "view_chip_ENTRADA",
                 onClick = { onViewChange(TaskView.ENTRADA) },
-                modifier = Modifier.weight(1f),
+                compact = compact,
+                modifier = Modifier.weight(if (compact) 1.05f else 1f),
             )
             ViewSegment(
                 label = "Feitas",
@@ -166,8 +175,10 @@ internal fun LazyListScope.tasksViewsRowSection(
                 selected = savedViewId == null && view == TaskView.FEITAS,
                 tag = "view_chip_FEITAS",
                 onClick = { onViewChange(TaskView.FEITAS) },
-                modifier = Modifier.weight(1f),
+                compact = compact,
+                modifier = Modifier.weight(if (compact) 0.9f else 1f),
             )
+        }
         }
     }
 
@@ -212,6 +223,7 @@ internal fun ViewSegment(
     tag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val extra = MaterialTheme.constanciaExtra
@@ -221,25 +233,25 @@ internal fun ViewSegment(
             .background(if (selected) scheme.primary else Color.Transparent)
             .testTag(tag)
             .clickable(onClick = onClick)
-            .padding(horizontal = 5.dp, vertical = 8.dp),
+            .padding(horizontal = if (compact) 2.dp else 5.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 12.5.sp,
+                fontSize = if (compact) 11.sp else 12.5.sp,
                 fontWeight = FontWeight.ExtraBold,
             ),
             color = if (selected) scheme.onPrimary else extra.ink2,
             maxLines = 1,
             softWrap = false,
         )
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(if (compact) 3.dp else 4.dp))
         Text(
             text = count.toString(),
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.5.sp,
+                fontSize = if (compact) 10.sp else 10.5.sp,
                 fontWeight = FontWeight.ExtraBold,
             ),
             color = if (selected) {
