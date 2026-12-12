@@ -132,9 +132,9 @@ class HabitFeaturesTest {
             ),
             today,
         )
-        val lastWeek = grid.last() // dom 18 .. sáb 24
-        assertEquals(HeatCell.PARTIAL, lastWeek[1]) // segunda 19: progresso sem meta
-        assertEquals(HeatCell.DONE, lastWeek[3]) // hoje: meta batida
+        val lastWeek = grid.last() // seg 19 .. dom 25 (semana seg–dom)
+        assertEquals(HeatCell.PARTIAL, lastWeek[0]) // segunda 19: progresso sem meta
+        assertEquals(HeatCell.DONE, lastWeek[2]) // hoje (quarta): meta batida
     }
 
     // ---------- Item 4: skip como registro ----------
@@ -200,7 +200,7 @@ class HabitFeaturesTest {
             listOf(testCheckin("2026-10-20", status = CheckinStatus.SKIPPED)),
             today,
         )
-        assertEquals(HeatCell.SKIPPED, grid.last()[2]) // terça 20 pulada
+        assertEquals(HeatCell.SKIPPED, grid.last()[1]) // terça 20 pulada (seg=0)
     }
 
     // ---------- Item 2: ciclos/temporadas ----------
