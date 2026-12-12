@@ -296,18 +296,39 @@ class AuditoriaHabitos2UiTest {
      * Campo editável dono do rótulo [label] — Passo e Unidade da
      * folha de hábito não têm testTag; o campo é o editável mais
      * perto do nó do rótulo (que mora dentro do próprio campo).
+     *
+     * Distância pela posição SEM recorte (positionInRoot + size),
+     * nunca por boundsInRoot — mesmo defeito do tapDayLetter: o
+     * tapSaveExpectBlocked rola a folha até o Salvar (fim dela) e
+     * Meta/Passo ficam acima da dobra; o boundsInRoot recortado
+     * colapsa os dois na borda superior da viewport e, como os dois
+     * ocupam a mesma coluna esquerda (mesmo x), empatam na distância
+     * ao rótulo também recortado — o empate cai no primeiro da
+     * árvore, a Meta. Foi assim que o "9" do passo-maior-que-a-meta
+     * foi parar na Meta (meta 9, passo ainda 0) e o erro esperado
+     * nunca existiu (run 48904114640). Sem recorte, o rótulo do
+     * Passo continua colado no campo do Passo, esteja a folha
+     * rolada onde estiver.
      */
     private fun fieldByLabel(label: String):
         androidx.compose.ui.test.SemanticsNodeInteraction {
-        val labelCenter = composeRule.onNodeWithText(label)
-            .fetchSemanticsNode().boundsInRoot.center
+        fun center(
+            node: androidx.compose.ui.semantics.SemanticsNode,
+        ): androidx.compose.ui.geometry.Offset =
+            androidx.compose.ui.geometry.Offset(
+                node.positionInRoot.x + node.size.width / 2f,
+                node.positionInRoot.y + node.size.height / 2f,
+            )
+        val labelCenter = center(
+            composeRule.onNodeWithText(label).fetchSemanticsNode(),
+        )
         val fields = composeRule.onAllNodes(
             hasSetTextAction(),
             useUnmergedTree = true,
         )
         val nodes = fields.fetchSemanticsNodes()
         val best = nodes.indices.minByOrNull { i ->
-            val c = nodes[i].boundsInRoot.center
+            val c = center(nodes[i])
             val dx = c.x - labelCenter.x
             val dy = c.y - labelCenter.y
             dx * dx + dy * dy
@@ -315,8 +336,37 @@ class AuditoriaHabitos2UiTest {
         return fields[best]
     }
 
-    /** Erro da folha: rola até ele e afirma que está visível de verdade. */
+    /**
+     * Troca o texto do campo do rótulo [label] e afirma o conteúdo
+     * EXIBIDO por ele antes de seguir: se o finder um dia pegar o
+     * campo vizinho, a falha aponta o campo errado na hora, em vez
+     * de virar "erro esperado não existe" dois passos depois.
+     */
+    private fun setFieldByLabel(label: String, value: String) {
+        fieldByLabel(label).performScrollTo()
+            .performTextReplacement(value)
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            fieldByLabel(label).fetchSemanticsNode()
+                .config[
+                    androidx.compose.ui.semantics.SemanticsProperties
+                        .EditableText
+                ].text == value
+        }
+        org.junit.Assert.assertEquals(
+            value,
+            fieldByLabel(label).fetchSemanticsNode()
+                .config[
+                    androidx.compose.ui.semantics.SemanticsProperties
+                        .EditableText
+                ].text,
+        )
+    }
+
+    /** Erro da folha: espera existir, rola até ele e afirma visível. */
     private fun assertSheetErrorVisible(substring: String) {
+        composeRule.waitUntil(timeoutMillis = 8000) {
+            nodesWith(substring, substring = true)
+        }
         val node = composeRule.onAllNodesWithText(substring, substring = true)[0]
         node.performScrollTo()
         composeRule.waitForIdle()
@@ -844,27 +894,26 @@ class AuditoriaHabitos2UiTest {
         // Passo zero (meta válida de novo).
         composeRule.onNodeWithTag("habit_target_field")
             .performScrollTo().performTextReplacement("8")
-        fieldByLabel("Passo").performScrollTo()
-            .performTextReplacement("0")
+        setFieldByLabel("Passo", "0")
         assertSheetErrorVisible("O passo precisa ser maior que zero.")
         tapSaveExpectBlocked()
-        // Passo maior que a meta.
-        fieldByLabel("Passo").performScrollTo()
-            .performTextReplacement("9")
+        // Passo maior que a meta (a meta continua 8: o bloqueio
+        // anterior não pode ter mexido nela).
+        org.junit.Assert.assertEquals(
+            "8", displayTextOf("habit_target_field"),
+        )
+        setFieldByLabel("Passo", "9")
         assertSheetErrorVisible("O passo não pode ser maior que a meta")
         tapSaveExpectBlocked()
         // Passo inválido: o filtro do campo aceita "1.2.3" (só
         // limita a 5 caracteres) mas não parseia — erro visível
         // (conserto da auditoria; antes salvava 1 em silêncio).
-        fieldByLabel("Passo").performScrollTo()
-            .performTextReplacement("1.2.3")
+        setFieldByLabel("Passo", "1.2.3")
         assertSheetErrorVisible("Informe o passo")
         tapSaveExpectBlocked()
         // Corrigido: meta 8, unidade km, passo 0,5 salva.
-        fieldByLabel("Passo").performScrollTo()
-            .performTextReplacement("0,5")
-        fieldByLabel("Unidade").performScrollTo()
-            .performTextReplacement("km")
+        setFieldByLabel("Passo", "0,5")
+        setFieldByLabel("Unidade", "km")
         org.junit.Assert.assertFalse(
             nodesWith("Informe o passo", substring = true),
         )
