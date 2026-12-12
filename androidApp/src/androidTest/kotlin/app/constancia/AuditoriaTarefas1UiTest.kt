@@ -681,13 +681,13 @@ class AuditoriaTarefas1UiTest {
         tapQuickChip("quick_chip_today")
         captureQuick("Pagar conta")
         waitTask("Pagar conta") { it.dueDate == today }
-        awaitText("Pagar conta", "tasks_list")
+        awaitTextReal("Pagar conta")
 
         // Padrão dos Próximos: sem tocar chip, a captura vence amanhã.
         switchView("view_chip_PROXIMOS")
         captureQuick("Comprar ração")
         waitTask("Comprar ração") { it.dueDate == tomorrow }
-        awaitText("Comprar ração", "tasks_list")
+        awaitTextReal("Comprar ração")
 
         // Reset do chip ao trocar de visão: escolher Amanhã, passar
         // pela Entrada e voltar à Hoje — o chip volta ao padrão da
@@ -717,7 +717,7 @@ class AuditoriaTarefas1UiTest {
         captureQuick("Estudar por 30min")
         waitTask("Estudar") { it.durationMinutes == 30 }
         assertEquals(today, taskByTitle("Estudar")?.dueDate)
-        awaitText("Estudar", "tasks_list")
+        awaitTextReal("Estudar")
         assertTrue(nodesWith("~30 min"))
 
         // Repetição capturada sem data: a série começa hoje (conserto
@@ -761,7 +761,7 @@ class AuditoriaTarefas1UiTest {
         composeRule.waitForIdle()
         waitTask("Comprar pão amanhã") { it.dueDate == null }
         assertNull(taskByTitle("Comprar pão amanhã")?.dueDate)
-        awaitText("Comprar pão amanhã", "tasks_list")
+        awaitTextReal("Comprar pão amanhã")
 
         // Lista filtrada: criar "Faculdade" pelo seletor (padrão
         // roteiro 45), deixá-la selecionada e capturar sem # — a
@@ -785,7 +785,7 @@ class AuditoriaTarefas1UiTest {
         captureQuick("Ler capítulo")
         waitTask("Ler capítulo") { it.listId == listId }
         assertEquals(listId, taskByTitle("Ler capítulo")?.listId)
-        awaitText("Ler capítulo", "tasks_list")
+        awaitTextReal("Ler capítulo")
         hideKeyboard()
         shot("104_auditoria_captura_lista_filtrada")
     }
@@ -824,7 +824,7 @@ class AuditoriaTarefas1UiTest {
         saveForm()
         waitTask("Ideia solta") { it.dueDate == null }
         switchView("view_chip_ENTRADA")
-        awaitText("Ideia solta", "tasks_list")
+        awaitTextReal("Ideia solta")
 
         // Lista + prioridade + duração + anotação + subtarefas.
         openTaskFormNamed("Relatório mensal")
@@ -953,7 +953,7 @@ class AuditoriaTarefas1UiTest {
             "v1|WEEKLY|1|1,2,3,4,5|-|-|-|-|DUE_DATE|-",
             academia.repeatSpec,
         )
-        awaitText("Academia", "tasks_list")
+        awaitTextReal("Academia")
         assertTrue(nodesWith("Seg a Sex"))
 
         // Frequência diária a cada 3 dias: Diária + stepper "+" duas
