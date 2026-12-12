@@ -161,14 +161,20 @@ fun computeDiaryPattern(
 // ---------------------------------------------------------------------------
 
 /**
- * Fração de conclusão de cada dia da semana atual (segunda..domingo):
- * hábitos devidos feitos / hábitos devidos. -1.0 = sem hábitos devidos
- * naquele dia ou dia futuro.
+ * Fração de conclusão de cada dia da semana atual (segunda..domingo),
+ * com EXATAMENTE a mesma definição do anel da Hoje (B8, auditoria
+ * 2026-12-12): hábitos visíveis no dia (devidos ou "sempre no Hoje",
+ * nunca pausados) feitos + tarefas do fluxo do dia feitas + diário
+ * registrado, sobre esse total (o diário sempre conta 1). Antes a
+ * pílula media só hábitos devidos e podia pintar "dia fechado" com
+ * tarefa/diário pendentes — ou o contrário. -1.0 = dia futuro.
  */
 fun weekFractions(
     habits: List<Habit>,
     checkins: List<Checkin>,
     today: LocalDate,
+    tasks: List<TaskItem> = emptyList(),
+    diaryDates: Set<String> = emptySet(),
     timeZone: kotlinx.datetime.TimeZone = kotlinx.datetime.TimeZone.currentSystemDefault(),
 ): List<Double> {
     val monday = weekStartOf(today)
@@ -184,13 +190,18 @@ fun weekFractions(
         if (day > today) {
             -1.0
         } else {
-            val due = habits.filter { isDueOn(it, day, activeFromByHabit[it.id]) }
-            if (due.isEmpty()) {
-                -1.0
-            } else {
-                val done = due.count { doneByHabit[it.id].orEmpty().contains(day.toYmd()) }
-                done.toDouble() / due.size
+            val visible = habits.filter {
+                !it.paused &&
+                    (it.showInToday || isDueOn(it, day, activeFromByHabit[it.id]))
             }
+            val habitsDone = visible.count {
+                doneByHabit[it.id].orEmpty().contains(day.toYmd())
+            }
+            val flowTasks = dayFlowTasks(tasks, day)
+            val tasksDone = flowTasks.count { it.done }
+            val diaryDone = if (day.toYmd() in diaryDates) 1 else 0
+            val total = visible.size + flowTasks.size + 1
+            (habitsDone + tasksDone + diaryDone).toDouble() / total
         }
     }
 }
