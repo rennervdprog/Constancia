@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -574,6 +575,22 @@ class AuditoriaTarefas2UiTest {
         tapRowAction("task_row_delete", "Apagar essa")
         awaitTaskState(apagarId) { it == null }
         composeRule.waitUntil(timeoutMillis = 20000) { !nodesWith("Apagar essa") }
+        // Excluir agora oferece Desfazer (2026-12-12): o snackbar
+        // aparece — e precisa sair da frente p/ o próximo Desfazer
+        // (o da conclusão) ser o único na tela.
+        composeRule.waitUntil(timeoutMillis = 20000) {
+            nodesWith("Tarefa excluída")
+        }
+        runCatching {
+            composeRule.onNode(
+                hasClickAction() and
+                    hasAnyDescendant(hasContentDescription("Dismiss")),
+                useUnmergedTree = true,
+            ).performSemanticsAction(SemanticsActions.OnClick)
+        }
+        composeRule.waitUntil(timeoutMillis = 20000) {
+            !nodesWith("Tarefa excluída")
+        }
 
         // Snackbar Desfazer: concluir pela bolinha e tocar "Desfazer"
         // rápido (o snackbar flutua acima da barra; clique de
