@@ -320,7 +320,8 @@ fun HabitsScreen(
                     habit = habit,
                     status = status,
                     grid = heatGrid(habit, habitCheckins, todayDate),
-                    todayRow = todayDate.isoDayNumberCompat() % 7,
+                    // Semana seg–dom (2026-12-12): linha 0 = segunda.
+                    todayRow = todayDate.isoDayNumberCompat() - 1,
                     todayDate = todayDate,
                     dueToday = isDueOn(
                         habit,
@@ -1024,7 +1025,8 @@ private fun HabitCard(
     }
 }
 
-private val WEEK_LETTERS = listOf("D", "S", "T", "Q", "Q", "S", "S")
+// Linhas da grade seg–dom (2026-12-12).
+private val WEEK_LETTERS = listOf("S", "T", "Q", "Q", "S", "S", "D")
 
 private val MONTH_ABBR = listOf(
     "jan", "fev", "mar", "abr", "mai", "jun",
@@ -1114,7 +1116,7 @@ private fun HeatmapBlock(
     if (grid.isEmpty()) return
     val cols = grid.size
     val start = heatGridStart(todayDate, cols)
-    // Mês de cada coluna (pelo domingo da semana dela): o rótulo
+    // Mês de cada coluna (pela segunda da semana dela): o rótulo
     // entra na primeira coluna de cada mês.
     val monthCols = (0 until cols).map { col ->
         start.plus(DatePeriod(days = col * 7)).monthNumber
