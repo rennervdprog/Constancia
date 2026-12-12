@@ -16,6 +16,7 @@ import app.constancia.domain.weekDoneCount
 import app.constancia.model.Checkin
 import app.constancia.model.Habit
 import app.constancia.model.HabitCycle
+import app.constancia.model.HabitDeletion
 import app.constancia.model.HabitReminder
 import app.constancia.model.HabitStatus
 import app.constancia.model.PauseInterval
@@ -215,6 +216,125 @@ class HabitRepositoryImpl(
         withContext(Dispatchers.Default) {
             queries.deleteHabit(id)
         }
+    }
+
+    override suspend fun deleteWithUndo(id: String): HabitDeletion? {
+        // Snapshot COMPLETO antes de apagar: hábito, check-ins,
+        // diário, ciclos, pausas, lembretes e tarefas vinculadas —
+        // o desfazer regrava tudo com os mesmos ids.
+        val snapshot = withContext(Dispatchers.Default) {
+            val row = queries.selectHabitById(id).executeAsOneOrNull()
+                ?: return@withContext null
+            val checkinRows = queries.selectCheckinsForHabit(id)
+                .executeAsList()
+            val recordRows = queries.selectRecordsForHabit(id)
+                .executeAsList()
+            val cycleRows = queries.selectCyclesForHabit(id)
+                .executeAsList()
+            val pauseRows = queries.selectPauseIntervalsForHabit(id)
+                .executeAsList()
+            val reminderRows = queries.selectRemindersForHabit(id)
+                .executeAsList()
+            val linkedTaskIds = queries.selectAllTasks().executeAsList()
+                .filter { it.habit_id == id }
+                .map { it.id }
+            val childCreatedAt = (
+                checkinRows.map { it.id to it.created_at } +
+                    recordRows.map { it.id to it.created_at } +
+                    cycleRows.map { it.id to it.created_at } +
+                    reminderRows.map { it.id to it.created_at }
+                ).toMap()
+            HabitDeletion(
+                habit = row.toModel(),
+                archived = row.archived.isSet(),
+                checkins = checkinRows.map { it.toModel() },
+                records = recordRows.map { it.toModel() },
+                cycles = cycleRows.map { it.toModel() },
+                pauseIntervals = pauseRows.map { it.toModel() },
+                reminders = reminderRows.map { it.toModel() },
+                linkedTaskIds = linkedTaskIds,
+                childCreatedAt = childCreatedAt,
+            )
+        } ?: return null
+        delete(id)
+        return snapshot
+    }
+
+    override suspend fun undoDelete(deletion: HabitDeletion) {
+        val habit = deletion.habit
+        val now = Clock.System.now().toString()
+        withContext(Dispatchers.Default) {
+            // Filhos órfãos (FK desligada) saem antes de regravar —
+            // com FK ligada o CASCADE já os levou.
+            queries.deleteCheckinsForHabit(habit.id)
+            queries.deleteRecordsForHabit(habit.id)
+            queries.deleteCyclesForHabit(habit.id)
+            queries.deletePauseIntervalsForHabit(habit.id)
+            queries.deleteRemindersForHabit(habit.id)
+            queries.deleteHabit(habit.id)
+            queries.insertHabit(
+                habit.id,
+                habit.name,
+                habit.icon,
+                habit.color,
+                habit.goalType.name,
+                habit.targetQuantity,
+                habit.quantityUnit,
+                habit.quantityStep,
+                habit.showInToday.toFlag(),
+                habit.showInCalendar.toFlag(),
+                habit.ignoreWeekdaysCsv(),
+                habit.frequencyType.name,
+                habit.daysOfWeekCsv(),
+                habit.weeklyTarget.toLong(),
+                habit.session.name,
+                habit.reminderEnabled.toFlag(),
+                habit.reminderTime,
+                habit.paused.toFlag(),
+                if (deletion.archived) 1L else 0L,
+                habit.createdAt,
+                habit.sortOrder.toLong(),
+            )
+            deletion.checkins.forEach { checkin ->
+                queries.upsertCheckin(
+                    checkin.id, habit.id, checkin.date,
+                    checkin.quantity, checkin.status.name,
+                    deletion.childCreatedAt[checkin.id] ?: now,
+                )
+            }
+            deletion.records.forEach { record ->
+                queries.upsertRecord(
+                    record.id, habit.id, record.date, record.content,
+                    record.emoji,
+                    deletion.childCreatedAt[record.id] ?: now,
+                )
+            }
+            deletion.cycles.forEach { cycle ->
+                queries.insertCycle(
+                    cycle.id, habit.id, cycle.startDate, cycle.endDate,
+                    cycle.targetDays.toLong(), cycle.completedAt,
+                    deletion.childCreatedAt[cycle.id] ?: now,
+                )
+            }
+            deletion.pauseIntervals.forEach { pause ->
+                queries.insertPauseInterval(
+                    pause.id, habit.id, pause.startDate, pause.endDate,
+                )
+            }
+            deletion.reminders.forEach { reminder ->
+                queries.insertHabitReminder(
+                    reminder.id, habit.id, reminder.time,
+                    deletion.childCreatedAt[reminder.id] ?: now,
+                )
+            }
+            // O vínculo tarefa<->hábito volta (FK SET NULL o tinha
+            // apagado; sem FK, reafirmar é inofensivo).
+            deletion.linkedTaskIds.forEach { taskId ->
+                queries.setTaskHabit(habit.id, taskId)
+            }
+        }
+        // Alarmes de volta (arquivado/pausado segue sem, como antes).
+        if (!deletion.archived) refreshHabitReminderAlarms(habit.id)
     }
 
     // -- Fase C: lembretes múltiplos de hábito --
