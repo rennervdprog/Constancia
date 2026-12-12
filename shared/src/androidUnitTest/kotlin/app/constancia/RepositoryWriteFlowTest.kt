@@ -146,6 +146,49 @@ class RepositoryWriteFlowTest {
     }
 
     @Test
+    fun completingTaskMarksSubtasksAndUndoRestoresStates() = runBlocking {
+        // Recomendação aprovada 2026-12-12: concluir a tarefa marca
+        // as subtarefas pendentes; desfazer restaura os estados
+        // anteriores (não só "todas pendentes"). A próxima ocorrência
+        // da recorrente nasce com subtarefas pendentes.
+        val tasks = TaskRepositoryImpl(testDb())
+        val date = todayYmd(TimeZone.UTC)
+        val id = tasks.add(
+            NewTask(
+                title = "Faxina diária",
+                dueDate = date,
+                repeatRule = "Todo dia",
+                subtaskTitles = listOf("Cozinha", "Banheiro", "Quintal"),
+            ),
+        )
+        val subs = tasks.allTasksFlow().first().single().subtasks
+        tasks.setSubtaskDone(subs[0].id, true)
+
+        val reversal = tasks.setDone(id, true)
+        assertNotNull(reversal)
+        val after = tasks.allTasksFlow().first()
+        val doneTask = after.first { it.id == id }
+        assertTrue(doneTask.done)
+        assertEquals(
+            listOf(true, true, true),
+            doneTask.subtasks.map { it.done },
+        )
+        val spawned = after.first { it.id != id }
+        assertEquals(
+            listOf(false, false, false),
+            spawned.subtasks.map { it.done },
+        )
+
+        tasks.undoCompletion(reversal)
+        val restored = tasks.allTasksFlow().first().single()
+        assertFalse(restored.done)
+        assertEquals(
+            listOf(true, false, false),
+            restored.subtasks.map { it.done },
+        )
+    }
+
+    @Test
     fun completingRecurringTaskSpawnsNextOccurrence() = runBlocking {
         val tasks = TaskRepositoryImpl(testDb())
         val date = todayYmd(TimeZone.UTC)
