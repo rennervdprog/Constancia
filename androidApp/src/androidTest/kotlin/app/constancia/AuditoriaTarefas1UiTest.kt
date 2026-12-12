@@ -1274,7 +1274,7 @@ class AuditoriaTarefas1UiTest {
         expandDetail("Sem data essa")
         expandDetailRow("detail_row_lembretes")
         composeRule.waitUntil(timeoutMillis = 20000) {
-            nodesWith("Sem uma data, lembretes relativos não disparam.")
+            nodesWith("Sem data nem horário, lembretes relativos não disparam.")
         }
 
         // Editar renomeando: título novo na tela e no banco, com os
