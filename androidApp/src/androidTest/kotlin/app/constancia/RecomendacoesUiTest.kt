@@ -420,13 +420,18 @@ class RecomendacoesUiTest {
         )
         // Selo da lista na linha (rola um pouco se nasceu abaixo da
         // dobra — a lista não compõe fora da tela).
+        // O selo mora dentro da linha clicável: a tag só aparece na
+        // árvore não mesclada.
+        fun chipExists() = composeRule
+            .onAllNodesWithTag("task_list_chip", useUnmergedTree = true)
+            .fetchSemanticsNodes().isNotEmpty()
         var tries = 0
-        while (!nodesWithTag("task_list_chip") && tries < 6) {
+        while (!chipExists() && tries < 6) {
             device.swipe(160, 470, 160, 340, 12)
             composeRule.waitForIdle()
             tries++
         }
-        waitTag("task_list_chip")
+        composeRule.waitUntil(timeoutMillis = 20000) { chipExists() }
         waitText("Faculdade")
         shot("104_lista_na_linha_e_proximos_320")
     }
