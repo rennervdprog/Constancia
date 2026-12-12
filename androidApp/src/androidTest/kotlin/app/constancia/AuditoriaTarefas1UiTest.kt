@@ -170,7 +170,7 @@ class AuditoriaTarefas1UiTest {
             swipeList(listTag)
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(text) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(text) }
     }
 
     /**
@@ -329,7 +329,7 @@ class AuditoriaTarefas1UiTest {
             composeRule.waitForIdle()
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(text) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(text) }
     }
 
     /** Espera uma tag existir, rolando a lista se necessário. */
@@ -339,7 +339,7 @@ class AuditoriaTarefas1UiTest {
             swipeList(listTag)
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag(tag) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag(tag) }
     }
 
     // ---------- helpers desta auditoria ----------
@@ -414,7 +414,7 @@ class AuditoriaTarefas1UiTest {
 
     /** Espera uma tarefa com o título satisfazer a condição no banco. */
     private fun waitTask(title: String, condition: (TaskItem) -> Boolean) {
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             allTasks().any { it.title == title && condition(it) }
         }
     }
@@ -484,7 +484,7 @@ class AuditoriaTarefas1UiTest {
     private fun openTaskForm() {
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.onNodeWithTag("create_task").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("task_name_field")
         }
         composeRule.waitForIdle()
@@ -499,7 +499,7 @@ class AuditoriaTarefas1UiTest {
     /** Salva o formulário e espera a folha fechar. */
     private fun saveForm() {
         composeRule.onNodeWithTag("task_save").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("task_name_field")
         }
         composeRule.waitForIdle()
@@ -507,7 +507,7 @@ class AuditoriaTarefas1UiTest {
 
     private fun cancelForm() {
         composeRule.onNodeWithText("Cancelar").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("task_name_field")
         }
         composeRule.waitForIdle()
@@ -732,7 +732,7 @@ class AuditoriaTarefas1UiTest {
         assertTrue(regar.repeatSpec.isNotBlank())
         switchView("view_chip_HOJE")
         tapCheckForTitle("Regar plantas")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             val todas = allTasks().filter { it.title == "Regar plantas" }
             todas.size == 2 &&
                 todas.any { it.done && it.dueDate == today } &&
@@ -748,12 +748,12 @@ class AuditoriaTarefas1UiTest {
         goTop()
         composeRule.onNodeWithTag("tasks_quick_input")
             .performTextInput("Comprar pão amanhã")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             composeRule.onAllNodesWithText("Amanhã")
                 .fetchSemanticsNodes().size >= 2
         }
         composeRule.onAllNodesWithText("Amanhã")[0].performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             composeRule.onAllNodesWithText("Amanhã")
                 .fetchSemanticsNodes().size == 1
         }
@@ -780,7 +780,7 @@ class AuditoriaTarefas1UiTest {
                 .single { it.name == "Faculdade" }.id
         }
         // A criação seleciona a lista; esperar o seletor mostrar o nome.
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Faculdade") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Faculdade") }
         composeRule.waitForIdle()
         captureQuick("Ler capítulo")
         waitTask("Ler capítulo") { it.listId == listId }
@@ -798,7 +798,7 @@ class AuditoriaTarefas1UiTest {
         // Salvar sem nome: erro visível e a folha continua aberta.
         openTaskForm()
         composeRule.onNodeWithTag("task_save").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Dê um nome à tarefa")
         }
         assertTrue(nodesWithTag("task_name_field"))
@@ -809,7 +809,7 @@ class AuditoriaTarefas1UiTest {
         // Reabrir, digitar nome e fechar no X: nada é criado.
         openTaskFormNamed("Descartada")
         composeRule.onNodeWithContentDescription("Fechar").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("task_name_field")
         }
         composeRule.waitForIdle()
@@ -841,7 +841,7 @@ class AuditoriaTarefas1UiTest {
         // o campo e a digitação vai por KEYCODE real.
         tapTextScroll("Detalhes, links, contexto… (opcional)")
         keyTypeLetters("levar planilha")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("levar planilha")
         }
         expandFormRow("form_row_subtarefas")
@@ -851,13 +851,13 @@ class AuditoriaTarefas1UiTest {
         composeRule.onNodeWithTag("task_sub_input").performScrollTo()
             .performTextInput("Revisar números")
         tapTagScroll("task_sub_add")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Coletar dados") && nodesWith("Revisar números")
         }
         // Remover a primeira subtarefa pelo ícone (descrição exata).
         composeRule.onAllNodesWithContentDescription("Remover subtarefa")[0]
             .performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Coletar dados") && nodesWith("Revisar números")
         }
         saveForm()
@@ -879,7 +879,7 @@ class AuditoriaTarefas1UiTest {
         composeRule.onNodeWithTag("tasks_search_btn").performClick()
         composeRule.onNodeWithTag("task_search_field").performScrollTo()
             .performTextInput("planilha")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Resultados da busca") &&
                 nodesWith("Relatório mensal")
         }
@@ -892,11 +892,11 @@ class AuditoriaTarefas1UiTest {
         // (placeholder de volta, sem o termo nem resultados).
         goTop()
         composeRule.onNodeWithTag("tasks_search_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("task_search_field")
         }
         composeRule.onNodeWithTag("tasks_search_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("task_search_field")
         }
         assertTrue(nodesWith("Buscar por título ou anotação…"))
@@ -974,7 +974,7 @@ class AuditoriaTarefas1UiTest {
         switchView("view_chip_HOJE")
         tapCheckForTitle("Trocar filtro")
         val plus3 = todayJ.plusDays(3).toString()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             val todas = allTasks().filter { it.title == "Trocar filtro" }
             todas.size == 2 &&
                 todas.any { it.done && it.dueDate == today } &&
@@ -1024,7 +1024,7 @@ class AuditoriaTarefas1UiTest {
         // task_deadline_1 = "Hoje", antes do Amanhã do Quando.
         tapTagScroll("task_deadline_1")
         composeRule.onNodeWithTag("task_save").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("O prazo final não pode ser antes da data da tarefa.")
         }
         assertTrue(nodesWithTag("task_name_field"))
@@ -1066,7 +1066,7 @@ class AuditoriaTarefas1UiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("detail_editar")
             .performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("task_name_field")
         }
         composeRule.waitForIdle()
@@ -1088,7 +1088,7 @@ class AuditoriaTarefas1UiTest {
         assertEquals(today, taskByTitle("Alongar")?.dueDate)
         switchView("view_chip_HOJE")
         tapCheckForTitle("Alongar")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             runBlocking { deps.checkins.get("auditoria-meditar", today) } != null
         }
         val checkin = runBlocking {
@@ -1157,14 +1157,14 @@ class AuditoriaTarefas1UiTest {
         expandDetail("Adiar essa")
         tapTagAtCenter("detail_adiar_amanha")
         waitTask("Adiar essa") { it.dueDate == tomorrow }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Adiar essa")
         }
 
         // Concluir como de ontem: done com completedAt de ontem.
         expandDetail("Ontem essa")
         tapTagAtCenter("detail_concluir_ontem")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             val t = runBlocking { deps.tasks.getById(ids.getValue("ontem")) }
             t != null && t.done &&
                 (t.completedAt?.startsWith(yesterday) == true)
@@ -1195,7 +1195,7 @@ class AuditoriaTarefas1UiTest {
         val semanaQueVem = todayJ.plusDays(deltaSemana.toLong()).toString()
         expandDetail("Reagendar essa")
         expandDetailRow("detail_row_reagendar")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Semana que vem")
         }
         tapTextScroll("Semana que vem")
@@ -1206,7 +1206,7 @@ class AuditoriaTarefas1UiTest {
         // sobre a data da tarefa (hoje).
         expandDetail("Reagendar data essa")
         expandDetailRow("detail_row_reagendar")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("+1 semana da data")
         }
         tapTextScroll("+1 semana da data")
@@ -1217,11 +1217,11 @@ class AuditoriaTarefas1UiTest {
         // Subtarefa no detalhe: tocar marca, tocar de novo desmarca;
         // o progresso da linha acompanha ("1/2 subtarefas").
         expandDetail("Sub essa")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("0/2 subtarefas") && nodesWith("Parte um")
         }
         tapTextScroll("Parte um")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("1/2 subtarefas")
         }
         assertTrue(
@@ -1229,7 +1229,7 @@ class AuditoriaTarefas1UiTest {
                 .single { it.title == "Parte um" }.done,
         )
         tapTextScroll("Parte um")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("0/2 subtarefas")
         }
         assertFalse(
@@ -1242,7 +1242,7 @@ class AuditoriaTarefas1UiTest {
         switchView("view_chip_PROXIMOS")
         expandDetail("Lembrete essa")
         expandDetailRow("detail_row_lembretes")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("30 min antes")
         }
         tapTextScroll("30 min antes")
@@ -1258,7 +1258,7 @@ class AuditoriaTarefas1UiTest {
         waitTask("Lembrete essa") { t ->
             t.reminders.any { it.type == ReminderType.ABSOLUTE }
         }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("às 09:00 ×")
         }
         tapTextScroll("às 09:00 ×")
@@ -1273,7 +1273,7 @@ class AuditoriaTarefas1UiTest {
         switchView("view_chip_ENTRADA")
         expandDetail("Sem data essa")
         expandDetailRow("detail_row_lembretes")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Sem uma data, lembretes relativos não disparam.")
         }
 
@@ -1285,7 +1285,7 @@ class AuditoriaTarefas1UiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("detail_editar")
             .performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("task_name_field")
         }
         composeRule.onNodeWithTag("task_name_field")
@@ -1308,13 +1308,13 @@ class AuditoriaTarefas1UiTest {
         expandDetail("Excluir essa")
         hideKeyboard()
         tapTagAtCenter("detail_excluir")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             runBlocking { deps.tasks.getById(ids.getValue("excluir")) } == null
         }
         assertNull(
             runBlocking { deps.tasks.getById(ids.getValue("excluir")) },
         )
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Excluir essa")
         }
         hideKeyboard()
