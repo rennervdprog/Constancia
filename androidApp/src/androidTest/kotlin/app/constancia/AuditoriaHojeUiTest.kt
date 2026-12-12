@@ -2,6 +2,9 @@ package app.constancia
 
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -96,7 +99,22 @@ class AuditoriaHojeUiTest {
             prefs = prefs,
         )
         runBlocking { deps.challenges.ensureSeed() }
-        runBlocking { deps.prefs.setOnboardingDone() }
+        // Prefs persistem entre testes (SharedPreferences): sem
+        // zerar, o Pro/férias/meta de um roteiro envenena os
+        // seguintes (teto some, amostra vira Pro, etc.).
+        runBlocking {
+            deps.prefs.setOnboardingDone()
+            deps.prefs.setPro(false)
+            deps.prefs.setDarkTheme(false)
+            deps.prefs.setTaskDailyGoal(0)
+            deps.prefs.setTaskWeeklyGoal(0)
+            deps.prefs.setDailyReviewEnabled(false)
+            deps.prefs.setAutoReminderMinutes(null)
+            deps.prefs.setGoalIgnoreWeekdays(emptySet())
+            deps.prefs.setVacationMode(false)
+            deps.prefs.setVacationHabitIds(emptySet())
+            deps.prefs.setVacationGoalPauseOpened(false)
+        }
         val activity = resumedActivity()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             androidx.core.view.WindowCompat
@@ -117,7 +135,8 @@ class AuditoriaHojeUiTest {
         composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
     private fun nodesWithTag(tag: String) =
-        composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        composeRule.onAllNodesWithTag(tag, useUnmergedTree = true)
+            .fetchSemanticsNodes().isNotEmpty()
 
     private fun waitText(text: String) {
         composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(text) }
@@ -163,19 +182,29 @@ class AuditoriaHojeUiTest {
         waitTag(tag)
     }
 
+    private fun nodeHasText(node: SemanticsNode, text: String): Boolean {
+        val own = node.config.getOrNull(SemanticsProperties.Text)
+            ?.any { it.text == text } == true
+        return own || node.children.any { nodeHasText(it, text) }
+    }
+
     private fun clickBoxWithText(text: String) {
-        // Texto clicável em si (ex.: "Ver relatórios") não tem o
-        // texto como descendente; botão/chip funde o clique no nó
-        // do texto. Tenta o nó do texto e cai p/ o ancestral.
-        val clicked = runCatching {
-            composeRule.onNodeWithText(text).performClick()
-        }.isSuccess
-        if (!clicked) {
-            composeRule.onAllNodes(
-                hasClickAction() and hasAnyDescendant(hasText(text)),
-                useUnmergedTree = true,
-            )[0].performSemanticsAction(SemanticsActions.OnClick)
-        }
+        // O clicável certo é o MENOR que contém o texto: o próprio
+        // texto clicável ("Ver relatórios"), o botão ("Excluir")
+        // e não a linha/cartão ancestral que também contém.
+        val all = composeRule.onAllNodes(
+            hasClickAction(),
+            useUnmergedTree = true,
+        )
+        val nodes = all.fetchSemanticsNodes()
+        val best = nodes.withIndex()
+            .filter { nodeHasText(it.value, text) }
+            .minByOrNull {
+                val b = it.value.boundsInRoot
+                b.width * b.height
+            }
+        check(best != null) { "sem clicável com o texto $text" }
+        all[best.index].performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
     }
 
@@ -220,7 +249,9 @@ class AuditoriaHojeUiTest {
             }
             rounds++
         }
-        error("não consegui tocar em $text na zona segura")
+        // Último item da lista pode nunca entrar na zona segura
+        // (nav flutuante): clica pela semântica no menor clicável.
+        clickBoxWithText(text)
     }
 
     private fun tapTagAtCenter(tag: String, index: Int = 0) {
@@ -229,7 +260,8 @@ class AuditoriaHojeUiTest {
         while (rounds < 16) {
             composeRule.waitForIdle()
             val node = runCatching {
-                composeRule.onAllNodesWithTag(tag)[index].fetchSemanticsNode()
+                composeRule.onAllNodesWithTag(tag, useUnmergedTree = true)[index]
+                    .fetchSemanticsNode()
             }.getOrNull()
             if (node != null) {
                 val b = node.boundsInRoot
@@ -247,7 +279,8 @@ class AuditoriaHojeUiTest {
             }
             rounds++
         }
-        composeRule.onAllNodesWithTag(tag)[index].performClick()
+        composeRule.onAllNodesWithTag(tag, useUnmergedTree = true)[index]
+            .performSemanticsAction(SemanticsActions.OnClick)
     }
 
     private fun dismissSnackbar() {
@@ -540,6 +573,8 @@ class AuditoriaHojeUiTest {
             runBlocking { deps.habits.getById("aud78-manual")!!.paused },
         )
         shot("109_hoje_meta_ferias")
+        // Não envenenar os próximos roteiros (prefs persistem).
+        runBlocking { deps.prefs.setTaskDailyGoal(0) }
     }
 
     // ------------------------------------------------------------ 79
@@ -569,7 +604,7 @@ class AuditoriaHojeUiTest {
         waitText("Focando…")
         // Pausar antes do 1º segundo volta p/ "Pronto para
         // começar" (restante == preset); espera o relógio andar.
-        Thread.sleep(1600)
+        Thread.sleep(2600)
         clickBoxWithText("Pausar")
         waitText("Pausado")
         clickBoxWithText("Cancelar")
@@ -647,6 +682,8 @@ class AuditoriaHojeUiTest {
         clickBoxWithText("Ver relatórios")
         waitTag("reports_list")
         shot("111_hoje_padrao_pro")
+        // Não envenenar os próximos roteiros (prefs persistem).
+        runBlocking { deps.prefs.setPro(false) }
     }
 
     // ------------------------------------------------------------ 81
