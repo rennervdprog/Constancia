@@ -940,9 +940,8 @@ class AuditoriaHabitos2UiTest {
     @Test
     fun roteiro61_habitos_tetoPausadoContaArquivadoNao() {
         // Teto do grátis (5): pausado continua contando, arquivado
-        // libera a vaga. Restaurar no teto hoje passa e vira 6 —
-        // comportamento conhecido, aguardando decisão do dono; este
-        // roteiro documenta o estado atual, não o conserta.
+        // libera a vaga. Restaurar no teto abre o convite Pro
+        // (recomendação aprovada 2026-12-12 — antes furava p/ 6).
         for (i in 1..5) {
             seedHabit("aud61-h$i", "Hábito $i", i - 1)
         }
@@ -1026,18 +1025,41 @@ class AuditoriaHabitos2UiTest {
         // De volta a 5 contáveis: paywall de novo.
         tapCreateExpectPaywall()
 
-        // Restaurar no teto: hoje o arquivado volta mesmo com 5
-        // contáveis e o total vira 6 (decisão pendente do dono —
-        // documentado aqui, sem conserto).
-        // Toggle e "Restaurar" moram no mesmo fim de lista: mesma
-        // rolagem até compor (o item expandido nasce abaixo da dobra).
+        // Restaurar no teto: abre o convite Pro e o arquivado FICA
+        // arquivado (total segue 5). Toggle e "Restaurar" moram no
+        // mesmo fim de lista: mesma rolagem até compor.
         tapEndOfListTag("habits_archived_toggle")
         tapEndOfListTag("habit_unarchive_aud61-h2")
         composeRule.waitUntil(timeoutMillis = 20000) {
-            runBlocking { deps.habits.habitsFlow().first().size == 6 }
+            nodesWithTag("paywall_list")
         }
         org.junit.Assert.assertEquals(
-            0,
+            5,
+            runBlocking { deps.habits.habitsFlow().first().size },
+        )
+        org.junit.Assert.assertEquals(
+            1,
+            runBlocking { deps.habits.archivedFlow().first().size },
+        )
+        composeRule.onNodeWithContentDescription("Voltar").performClick()
+        composeRule.waitUntil(timeoutMillis = 20000) {
+            !nodesWithTag("paywall_list")
+        }
+        composeRule.waitForIdle()
+
+        // Com vaga (arquivar outro), restaurar volta a funcionar.
+        scrollHabitsToTop("Hábito 3")
+        openHabitMenu("aud61-h3")
+        composeRule.onNodeWithTag("habit_archive_aud61-h3").performClick()
+        composeRule.waitUntil(timeoutMillis = 20000) {
+            runBlocking { deps.habits.archivedFlow().first().size == 2 }
+        }
+        tapEndOfListTag("habit_unarchive_aud61-h2")
+        composeRule.waitUntil(timeoutMillis = 20000) {
+            runBlocking { deps.habits.habitsFlow().first().size == 5 }
+        }
+        org.junit.Assert.assertEquals(
+            1,
             runBlocking { deps.habits.archivedFlow().first().size },
         )
         scrollHabitsToTop("Hábito 2")
