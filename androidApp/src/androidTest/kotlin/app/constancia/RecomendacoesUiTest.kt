@@ -183,6 +183,19 @@ class RecomendacoesUiTest {
         composeRule.waitForIdle()
     }
 
+    private fun resumedActivity(): android.app.Activity {
+        var activity: android.app.Activity? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            activity = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+                .getInstance()
+                .getActivitiesInStage(
+                    androidx.test.runner.lifecycle.Stage.RESUMED,
+                )
+                .firstOrNull()
+        }
+        return activity!!
+    }
+
     private fun todayYmd(): String =
         java.time.LocalDate.now().toString()
 
@@ -443,13 +456,13 @@ class RecomendacoesUiTest {
                     .firstOrNull { it.title == "Reunião" }
                 t != null && t.reminders.size == 1 &&
                     t.reminders[0].type == ReminderType.ABSOLUTE &&
-                    t.reminders[0].triggerAt != null
+                    t.reminders[0].atMillis != null
             }
         }
         val trigger = runBlocking {
             deps.tasks.allTasksFlow().first()
                 .first { it.title == "Reunião" }
-                .reminders[0].triggerAt
+                .reminders[0].atMillis
         }
         val expected = java.time.LocalDate.now()
             .atTime(15, 0)
