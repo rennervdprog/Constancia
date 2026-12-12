@@ -1,5 +1,8 @@
 package app.constancia
 
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import app.constancia.billing.BillingGateway
@@ -50,6 +53,24 @@ class AppDeps(
      * `entitlement.isProFlow`. Único escritor de `prefs.setPro`.
      */
     val entitlement: EntitlementManager = EntitlementManager(prefs, billing)
+
+    /**
+     * Snackbar GLOBAL do app (2026-12-12): o "Desfazer" de excluir
+     * tarefa/hábito/lista e os avisos valem em qualquer aba — o host
+     * mora no App, acima da barra inferior.
+     */
+    val snackbarHostState = SnackbarHostState()
+
+    /** Mostra "X excluído(a)" com Desfazer; true = usuário desfez. */
+    suspend fun showUndoSnackbar(message: String): Boolean {
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = "Desfazer",
+            withDismissAction = true,
+            duration = SnackbarDuration.Long,
+        )
+        return result == SnackbarResult.ActionPerformed
+    }
     /**
      * R13.4 (Fase D) — MODO FÉRIAS GLOBAL: um interruptor que congela
      * os dois sistemas de sequência ao mesmo tempo. Ligar abre a pausa
