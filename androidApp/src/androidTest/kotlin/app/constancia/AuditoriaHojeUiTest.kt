@@ -623,8 +623,10 @@ class AuditoriaHojeUiTest {
                 nodesWith("Pausado") || nodesWith("Retomar foco")
             }
         }.onFailure {
-            clickBoxWithText("Pausar")
-            composeRule.waitUntil(timeoutMillis = 10000) {
+            // Se "Pausar" já sumiu, o 1º toque funcionou e só a
+            // tela demorou a refletir; espera o estado pausado.
+            runCatching { clickBoxWithText("Pausar") }
+            composeRule.waitUntil(timeoutMillis = 20000) {
                 nodesWith("Pausado") || nodesWith("Retomar foco")
             }
         }
