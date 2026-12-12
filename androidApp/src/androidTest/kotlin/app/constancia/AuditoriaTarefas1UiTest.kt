@@ -274,9 +274,8 @@ class AuditoriaTarefas1UiTest {
         // espera a cada índice inexistente.
         val itemCount = runCatching {
             composeRule.onNodeWithTag("tasks_list")
-                .fetchSemanticsNode().config
-                .getOrNull(SemanticsProperties.CollectionInfo)
-                ?.rowCount
+                .fetchSemanticsNode().config[SemanticsProperties.CollectionInfo]
+                .rowCount
         }.getOrNull()?.takeIf { it > 0 } ?: 31
         for (index in 0 until itemCount) {
             if (scrollAndWait(index)) return
