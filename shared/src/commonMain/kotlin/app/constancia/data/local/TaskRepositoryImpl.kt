@@ -335,6 +335,13 @@ class TaskRepositoryImpl(
                 completedAtString(completedOn),
                 id,
             )
+            // Recomendação aprovada 2026-12-12: concluir a tarefa
+            // marca as subtarefas pendentes junto (é o que a pessoa
+            // quer dizer). O pacote de reversão guarda os estados
+            // anteriores — desfazer restaura cada uma como estava.
+            before.subtasks.filter { !it.done }.forEach { sub ->
+                queries.setSubtaskDone(true.toFlag(), sub.id)
+            }
         }
         refreshReminders(id)
         val task = getById(id) ?: return null
