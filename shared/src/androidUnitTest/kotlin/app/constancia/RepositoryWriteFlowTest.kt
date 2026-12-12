@@ -1476,6 +1476,109 @@ class RepositoryWriteFlowTest {
     }
 
     @Test
+    fun deleteTaskWithUndoRestoresEverything() = runBlocking {
+        // 2026-12-12: excluir é imediato + Desfazer restaura a
+        // tarefa com subtarefas, lembretes e lista, mesmos ids.
+        val tasks = TaskRepositoryImpl(testDb())
+        val listId = tasks.addTaskList("Faculdade")
+        val id = tasks.add(
+            NewTask(
+                title = "Estudar",
+                dueDate = todayYmd(TimeZone.UTC),
+                dueTime = "15:30",
+                listId = listId,
+                subtaskTitles = listOf("Ler", "Resumir"),
+                reminders = listOf(
+                    ReminderSpec(ReminderType.RELATIVE, minuteOffset = 30),
+                ),
+            ),
+        )
+        val before = assertNotNull(tasks.getById(id))
+        tasks.setSubtaskDone(before.subtasks[0].id, true)
+        val snapshot = assertNotNull(tasks.getById(id))
+
+        val deletion = assertNotNull(tasks.deleteWithUndo(id))
+        assertNull(tasks.getById(id))
+
+        tasks.undoDelete(deletion)
+        val restored = assertNotNull(tasks.getById(id))
+        assertEquals(snapshot.title, restored.title)
+        assertEquals(snapshot.listId, restored.listId)
+        assertEquals(
+            snapshot.subtasks.map { it.id to it.done },
+            restored.subtasks.map { it.id to it.done },
+        )
+        assertEquals(
+            snapshot.reminders.map { it.id to it.minuteOffset },
+            restored.reminders.map { it.id to it.minuteOffset },
+        )
+    }
+
+    @Test
+    fun deleteHabitWithUndoRestoresEverything() = runBlocking {
+        // 2026-12-12: desfazer restaura hábito com check-ins, diário,
+        // ciclo, pausa, lembretes e o vínculo da tarefa.
+        val db = testDb()
+        val checkins = CheckinRepositoryImpl(db)
+        val habits = HabitRepositoryImpl(db, checkins)
+        val tasks = TaskRepositoryImpl(db, checkins)
+        habits.save(habit())
+        val today = todayYmd(TimeZone.UTC)
+        checkins.toggle("h1", today)
+        checkins.saveRecord("h1", today, "foi bem", null)
+        habits.startCycle("h1", 7, today)
+        habits.setHabitReminders("h1", listOf("07:30"))
+        val taskId = tasks.add(
+            NewTask(title = "Vinculada", habitId = "h1"),
+        )
+
+        val deletion = assertNotNull(habits.deleteWithUndo("h1"))
+        assertNull(habits.getById("h1"))
+        assertTrue(checkins.checkinsForHabit("h1").isEmpty())
+
+        habits.undoDelete(deletion)
+        assertNotNull(habits.getById("h1"))
+        assertEquals(1, checkins.checkinsForHabit("h1").size)
+        assertEquals(
+            "foi bem",
+            checkins.recordFor("h1", today)?.content,
+        )
+        assertEquals(1, habits.cyclesFlow("h1").first().size)
+        assertEquals(
+            listOf("07:30"),
+            habits.habitRemindersFlow("h1").first().map { it.time },
+        )
+        assertEquals("h1", tasks.getById(taskId)?.habitId)
+    }
+
+    @Test
+    fun renameAndDeleteListWithUndo() = runBlocking {
+        // Item 7 (2026-12-12): renomear persiste; excluir manda as
+        // tarefas p/ Entrada e o desfazer religa tudo.
+        val tasks = TaskRepositoryImpl(testDb())
+        val listId = tasks.addTaskList("Faculdade")
+        val taskId = tasks.add(
+            NewTask(title = "Estudar", listId = listId),
+        )
+        tasks.renameTaskList(listId, "Pós-graduação")
+        assertEquals(
+            "Pós-graduação",
+            tasks.taskListsFlow().first().single().name,
+        )
+
+        val deletion = assertNotNull(tasks.deleteTaskListWithUndo(listId))
+        assertTrue(tasks.taskListsFlow().first().isEmpty())
+        assertNull(tasks.getById(taskId)?.listId)
+
+        tasks.undoDeleteTaskList(deletion)
+        assertEquals(
+            "Pós-graduação",
+            tasks.taskListsFlow().first().single().name,
+        )
+        assertEquals(listId, tasks.getById(taskId)?.listId)
+    }
+
+    @Test
     fun habitRemindersReplaceListAndMirror() = runBlocking {
         val db = testDb()
         val checkins = CheckinRepositoryImpl(db)
