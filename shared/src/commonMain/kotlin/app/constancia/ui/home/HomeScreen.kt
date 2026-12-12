@@ -211,12 +211,22 @@ fun HomeScreen(
     var todayDate by remember { mutableStateOf(todayYmd().toLocalDate()) }
     val today = todayDate.toString()
     var selectedDate by remember { mutableStateOf(todayDate) }
+    // Relógio da tela: saudação, sessão do Agora e selos de atraso
+    // acompanham a hora com o app aberto (não congelam na abertura).
+    var nowLocal by remember {
+        mutableStateOf(
+            Clock.System.now()
+                .toLocalDateTime(TimeZone.currentSystemDefault()),
+        )
+    }
     // B13: o "hoje" não congela na abertura — um pulso detecta a
     // virada da meia-noite com o app aberto e promove o novo dia
     // (fluxos, metas e lembretes passam a valer pelo dia novo).
     LaunchedEffect(Unit) {
         while (true) {
             delay(30_000)
+            nowLocal = Clock.System.now()
+                .toLocalDateTime(TimeZone.currentSystemDefault())
             val now = todayYmd().toLocalDate()
             if (now != todayDate) {
                 selectedDate = resolveRollover(selectedDate, todayDate, now)
@@ -257,8 +267,6 @@ fun HomeScreen(
     val goalIgnoreWeekdays by deps.prefs.goalIgnoreWeekdaysFlow()
         .collectAsState(initial = emptySet())
 
-    val nowLocal = Clock.System.now()
-        .toLocalDateTime(TimeZone.currentSystemDefault())
     val hour = nowLocal.hour
     // Minutos do dia para a régua "passou do horário" (hábito da manhã
     // às 22h não é mais "a fazer": é "não feito" — relato 2026-11-02).
@@ -273,12 +281,20 @@ fun HomeScreen(
         it.habit.showInToday || isDueOn(it.habit, selectedDate, createdFrom(it.habit))
     }
     val doneCount = visibleHabits.count { it.isDoneToday }
-    val bestStreak = statuses.maxOfOrNull { it.currentStreak } ?: 0
+    // B9: a chama do topo é dos hábitos ATIVOS — sequência de
+    // hábito pausado não sustenta o chip do herói.
+    val bestStreak = active.maxOfOrNull { it.currentStreak } ?: 0
 
     val dayTasks = dayFlowTasks(allTasks, selectedDate)
     val tasksDone = dayTasks.count { it.done }
 
-    val fractions = weekFractions(habits, checkins, todayDate)
+    // B8: pílulas e anel medem o mesmo "dia fechado" (hábitos
+    // visíveis + tarefas do fluxo + diário).
+    val fractions = weekFractions(
+        habits, checkins, todayDate,
+        tasks = allTasks,
+        diaryDates = diaryEntries.map { it.date }.toSet(),
+    )
     // Traço das pílulas + confirmação de registro retroativo
     // (2026-11-07): dias passados com pendência não concluída ganham
     // identidade visual, e marcar feito num dia passado vira um gesto
@@ -325,8 +341,14 @@ fun HomeScreen(
                     } else {
                         dateLinePt(selectedDate)
                     },
-                    greeting = if (isToday) greeting else dateLinePt(selectedDate)
-                        .replaceFirstChar { it.uppercase() },
+                    // B7/B10: fora de hoje a data aparece UMA vez
+                    // (linha de cima); a saudação vira o contexto do
+                    // dia exibido, sem repetir a data.
+                    greeting = when {
+                        isToday -> greeting
+                        selectedDate > todayDate -> "Prévia do dia"
+                        else -> "Registro do dia"
+                    },
                     hasPattern = sleepPattern != null,
                     onBellClick = onOpenReports,
                 )
@@ -341,6 +363,7 @@ fun HomeScreen(
                     diaryDone = selEntry != null,
                     bestStreak = bestStreak,
                     isToday = isToday,
+                    isFuture = selectedDate > todayDate,
                     onOpenDiary = { onOpenDiary(selYmd) },
                 )
             }
@@ -435,7 +458,19 @@ fun HomeScreen(
                                 }
                             },
                             onCheckTask = { t ->
-                                scope.launch { deps.tasks.setDone(t.id, true) }
+                                // Concluir pela Hoje tem o mesmo
+                                // Desfazer da aba Tarefas.
+                                scope.launch {
+                                    val reversal =
+                                        deps.tasks.setDone(t.id, true)
+                                    if (reversal != null &&
+                                        deps.showUndoSnackbar(
+                                            "Tarefa concluída",
+                                        )
+                                    ) {
+                                        deps.tasks.undoCompletion(reversal)
+                                    }
+                                }
                             },
                             onOpenDiary = { onOpenDiary(selYmd) },
                             onOpenTimer = { st -> timerTarget = st },
@@ -519,6 +554,7 @@ fun HomeScreen(
                                     mood = selEntry?.mood,
                                     energy = selEntry?.energy,
                                     prompt = diaryPrompt,
+                                    readOnly = selectedDate > todayDate,
                                     onOpen = { onOpenDiary(selYmd) },
                                 )
                             }
@@ -726,6 +762,7 @@ private fun HeroPanel(
     diaryDone: Boolean,
     bestStreak: Int,
     isToday: Boolean,
+    isFuture: Boolean = false,
     onOpenDiary: () -> Unit,
 ) {
     val total = habitsTotal + tasksTotal + 1
@@ -744,13 +781,19 @@ private fun HeroPanel(
         else -> "Vamos começar"
     }
     val missing = total - done
+    // B7: o tempo verbal acompanha o dia exibido — futuro não é
+    // "faltaram naquele dia".
     val subtitle = when {
-        celebrated ->
-            if (isToday) "Tudo feito por hoje. Descanse." else "Tudo feito naquele dia."
+        celebrated -> when {
+            isToday -> "Tudo feito por hoje. Descanse."
+            isFuture -> "Tudo pronto para aquele dia."
+            else -> "Tudo feito naquele dia."
+        }
         missing == 1 ->
-            if (isToday) "Falta 1 item pra fechar o dia" else "Faltou 1 item naquele dia"
+            if (isToday || isFuture) "Falta 1 item pra fechar o dia"
+            else "Faltou 1 item naquele dia"
         else ->
-            if (isToday) "Faltam $missing itens pra fechar o dia"
+            if (isToday || isFuture) "Faltam $missing itens pra fechar o dia"
             else "Faltaram $missing itens naquele dia"
     }
     val shape = RoundedCornerShape(28.dp)
@@ -978,13 +1021,19 @@ private fun HeroPanel(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color.White)
-                    .clickable(onClick = onOpenDiary)
+                    // Dia futuro é prévia: diário só no próprio dia
+                    // (o calendário do diário já bloqueia futuro).
+                    .then(
+                        if (isFuture) Modifier.alpha(0.55f)
+                        else Modifier.clickable(onClick = onOpenDiary),
+                    )
                     .padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = when {
+                        isFuture -> "Diário disponível no dia"
                         diaryDone && isToday -> "Editar o diário de hoje"
                         diaryDone -> "Editar o diário do dia"
                         isToday -> "Registrar o dia de hoje"
@@ -1197,7 +1246,9 @@ private fun WeekPills(
                         .clip(CircleShape)
                         .background(
                             when {
-                                frac < 0.0 -> Color.Transparent
+                                // B8: pontinho só com algum registro;
+                                // 0% não finge progresso.
+                                frac <= 0.0 -> Color.Transparent
                                 isSelected -> Color(0xFFD3BDFB)
                                 frac >= 1.0 -> scheme.secondary
                                 else -> scheme.primary
@@ -1524,7 +1575,12 @@ private fun HabitSessionRow(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onOpenTimer),
+                    // Prévia de dia futuro não abre o timer (ele
+                    // marcaria HOJE a partir de outro dia).
+                    .then(
+                        if (readOnly) Modifier.alpha(0.35f)
+                        else Modifier.clickable(onClick = onOpenTimer),
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -1618,6 +1674,7 @@ private fun HabitSessionRow(
         if (!readOnly && (skippedDay || !status.isDoneToday)) {
             HabitSkipRow(
                 skipped = skippedDay,
+                isToday = dateYmd == todayStr,
                 onSkip = { scope.launch { deps.checkins.skip(habit.id, dateYmd) } },
                 onUnskip = { scope.launch { deps.checkins.unskip(habit.id, dateYmd) } },
             )
@@ -1682,6 +1739,7 @@ private fun EmptyHomeCard(onCreate: () -> Unit) {
 @Composable
 private fun HabitSkipRow(
     skipped: Boolean,
+    isToday: Boolean = true,
     onSkip: () -> Unit,
     onUnskip: () -> Unit,
 ) {
@@ -1698,7 +1756,12 @@ private fun HabitSkipRow(
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
                 Text(
-                    text = "Pulado hoje — sequência protegida",
+                    // B7: fora de hoje, o texto acompanha o dia.
+                    text = if (isToday) {
+                        "Pulado hoje — sequência protegida"
+                    } else {
+                        "Pulado neste dia — sequência protegida"
+                    },
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = FontWeight.Bold,
                     ),
@@ -1722,7 +1785,7 @@ private fun HabitSkipRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Pular hoje",
+                text = if (isToday) "Pular hoje" else "Pular neste dia",
                 style = MaterialTheme.typography.labelMedium,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier
@@ -1776,6 +1839,9 @@ private fun TaskSessionRow(
             (taskEffDate(task) == realToday.toString() &&
                 taskMomentPast(task.session, task.dueTime, nowMinutes)))
     val progress = subtaskProgress(task.subtasks)
+    // Prévia de dia futuro é somente leitura também p/ tarefa
+    // (o hábito já era — A2): expandir pode, mexer não.
+    val readOnly = today > realToday
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -1862,7 +1928,21 @@ private fun TaskSessionRow(
                 done = task.done,
                 onToggle = {
                     val act: () -> Unit = {
-                        scope.launch { deps.tasks.setDone(task.id, !task.done) }
+                        scope.launch {
+                            if (task.done) {
+                                deps.tasks.setDone(task.id, false)
+                            } else {
+                                val reversal =
+                                    deps.tasks.setDone(task.id, true)
+                                if (reversal != null &&
+                                    deps.showUndoSnackbar(
+                                        "Tarefa concluída",
+                                    )
+                                ) {
+                                    deps.tasks.undoCompletion(reversal)
+                                }
+                            }
+                        }
                     }
                     // Concluir num dia passado pede confirmação
                     // (2026-11-07); desmarcar é correção livre.
@@ -1873,6 +1953,7 @@ private fun TaskSessionRow(
                     }
                 },
                 tag = "task_check",
+                enabled = !readOnly,
             )
         }
         if (expanded) {
@@ -1886,11 +1967,16 @@ private fun TaskSessionRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                scope.launch {
-                                    deps.tasks.setSubtaskDone(sub.id, !sub.done)
-                                }
-                            }
+                            .then(
+                                if (readOnly) Modifier
+                                else Modifier.clickable {
+                                    scope.launch {
+                                        deps.tasks.setSubtaskDone(
+                                            sub.id, !sub.done,
+                                        )
+                                    }
+                                },
+                            )
                             .padding(vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1959,7 +2045,7 @@ private fun TaskSessionRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (!task.done) {
+                    if (!task.done && !readOnly) {
                         MiniAct(text = "Adiar p/ amanhã") {
                             // M8: adiar leva PARA amanhã (postponeTarget).
                             val next = app.constancia.domain.postponeTarget(
@@ -2034,6 +2120,7 @@ private fun DiarySessionRow(
     mood: Int?,
     energy: Int?,
     prompt: String,
+    readOnly: Boolean = false,
     onOpen: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -2085,11 +2172,15 @@ private fun DiarySessionRow(
                 .clip(RoundedCornerShape(9.dp))
                 .background(scheme.primaryContainer)
                 .testTag("open_diary")
-                .clickable(onClick = onOpen)
+                // Prévia futura: diário só abre no próprio dia.
+                .then(
+                    if (readOnly) Modifier.alpha(0.45f)
+                    else Modifier.clickable(onClick = onOpen),
+                )
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
             Text(
-                text = "Abrir",
+                text = if (readOnly) "No dia" else "Abrir",
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -2295,10 +2386,15 @@ private fun FocusTimerDialog(
             if (habit.goalType == GoalType.BINARY) {
                 deps.checkins.toggle(habit.id, realToday)
             } else {
+                // Teto na meta, igual ao stepper: um passo grande
+                // não grava quantidade acima do alvo.
                 deps.checkins.setQuantity(
                     habit.id,
                     realToday,
-                    existingQty + habit.quantityStep,
+                    minOf(
+                        habit.targetQuantity,
+                        existingQty + habit.quantityStep,
+                    ),
                 )
             }
         }
