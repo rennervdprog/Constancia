@@ -104,7 +104,7 @@ fun ReminderListEditor(
         if (!relativeEnabled) {
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Sem uma data, lembretes relativos não disparam.",
+                text = "Sem data nem horário, lembretes relativos não disparam.",
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
             )
