@@ -1356,9 +1356,11 @@ class ConstanciaUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("tab_MAIS").performClick()
         openMaisItem("mais_progresso")
-        awaitText("tarefas × hábitos × diário, cruzados", "reports_list")
+        // VISÃO GERAL é o topo: conferir ANTES de rolar atrás do
+        // teaser (rolado, o cabeçalho sai da composição).
         composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("VISÃO GERAL") }
         shot("49_relatorios_visao_geral")
+        awaitText("tarefas × hábitos × diário, cruzados", "reports_list")
         // Desce até o grupo Pro: selo, teaser com prévia e CTA novo.
         var tries = 0
         while (!nodesWith("ANÁLISES AVANÇADAS") && tries < 10) {
