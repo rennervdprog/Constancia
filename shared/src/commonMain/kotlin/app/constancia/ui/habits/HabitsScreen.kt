@@ -69,6 +69,7 @@ import app.constancia.domain.CycleState
 import app.constancia.domain.DOW_SHORT
 import app.constancia.domain.HeatCell
 import app.constancia.domain.fmtQty
+import app.constancia.domain.canCreateHabit
 import app.constancia.domain.completionRateLast30
 import app.constancia.domain.cycleDoneDays
 import app.constancia.domain.cycleState
@@ -167,6 +168,7 @@ fun HabitsScreen(
     deps: AppDeps,
     modifier: Modifier = Modifier,
     onCreateHabit: () -> Unit,
+    onOpenPaywall: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val today = remember { todayYmd() }
@@ -177,10 +179,10 @@ fun HabitsScreen(
         todayDate.minus(DatePeriod(days = 400)).toString()
     }
     val habits by deps.habits.habitsFlow().collectAsState(initial = emptyList())
+    val isPro by deps.entitlement.isProFlow.collectAsState(initial = false)
     // M4: arquivados ganham seção própria com restaurar/excluir —
     // arquivar deixou de ser um caminho sem volta.
     val archived by deps.habits.archivedFlow().collectAsState(initial = emptyList())
-    var archivedDeleteId by remember { mutableStateOf<String?>(null) }
     // Enxuta (2026-12-11): arquivados comecam recolhidos.
     var archivedExpanded by remember { mutableStateOf(false) }
     val statuses by deps.habits.todayStatusFlow().collectAsState(initial = emptyList())
@@ -193,6 +195,19 @@ fun HabitsScreen(
     // Fase C: lembretes (vários por hábito) de todos os hábitos.
     val allHabitReminders by deps.habits.allHabitRemindersFlow()
         .collectAsState(initial = emptyList())
+
+    // Excluir com desfazer (2026-12-12): imediato + snackbar global,
+    // sem diálogo de confirmação; o snapshot restaura tudo.
+    val deleteHabitWithUndo: (String) -> Unit = { habitId ->
+        scope.launch {
+            val deletion = deps.habits.deleteWithUndo(habitId)
+            if (deletion != null &&
+                deps.showUndoSnackbar("Hábito excluído")
+            ) {
+                deps.habits.undoDelete(deletion)
+            }
+        }
+    }
 
     val statusByHabit = statuses.associateBy { it.habit.id }
     val maxStreak = statuses.maxOfOrNull { it.currentStreak } ?: 0
@@ -367,9 +382,7 @@ fun HabitsScreen(
                     onArchive = {
                         scope.launch { deps.habits.archive(habit.id) }
                     },
-                    onDelete = {
-                        scope.launch { deps.habits.delete(habit.id) }
-                    },
+                    onDelete = { deleteHabitWithUndo(habit.id) },
                     onSkip = {
                         scope.launch { deps.checkins.skip(habit.id, today) }
                     },
@@ -488,8 +501,18 @@ fun HabitsScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable {
-                                scope.launch {
-                                    deps.habits.unarchive(habit.id)
+                                // Recomendação aprovada 2026-12-12:
+                                // restaurar respeita o teto do grátis
+                                // (mesma contagem da criação: não
+                                // arquivados, pausado conta). No teto,
+                                // abre o convite Pro — nada já ativo
+                                // trava, só a reativação acima do teto.
+                                if (canCreateHabit(habits.size, isPro)) {
+                                    scope.launch {
+                                        deps.habits.unarchive(habit.id)
+                                    }
+                                } else {
+                                    onOpenPaywall()
                                 }
                             }
                             .testTag("habit_unarchive_" + habit.id)
@@ -501,7 +524,7 @@ fun HabitsScreen(
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable { archivedDeleteId = habit.id }
+                            .clickable { deleteHabitWithUndo(habit.id) }
                             .testTag("habit_delete_archived_" + habit.id)
                             .padding(8.dp),
                     )
@@ -521,34 +544,6 @@ fun HabitsScreen(
         )
     }
 
-    // M4: confirmação de exclusão a partir da seção de arquivados.
-    archivedDeleteId?.let { id ->
-        val target = archived.firstOrNull { it.id == id }
-        AlertDialog(
-            onDismissRequest = { archivedDeleteId = null },
-            title = { Text("Excluir hábito?") },
-            text = {
-                Text(
-                    "O hábito \"" + (target?.name ?: "") + "\" e todo o " +
-                        "histórico de check-ins dele são apagados. " +
-                        "Não dá para desfazer.",
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        archivedDeleteId = null
-                        scope.launch { deps.habits.delete(id) }
-                    },
-                ) { Text("Excluir") }
-            },
-            dismissButton = {
-                TextButton(onClick = { archivedDeleteId = null }) {
-                    Text("Cancelar")
-                }
-            },
-        )
-    }
 }
 
 @Composable
@@ -587,7 +582,6 @@ private fun HabitCard(
     // M4 (varredura): menu de acoes por habito (pausar/arquivar/excluir
     // existiam no repositorio sem nenhuma entrada na interface).
     var menuOpen by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
     // Redesenho 2026-11-01: mapa e ações moram nos detalhes do cartão.
     var expanded by remember(habit.id) { mutableStateOf(false) }
     // R13.2 (Fase D): desde quando a sequência vem + o recorde —
@@ -740,7 +734,7 @@ private fun HabitCard(
                     DropdownMenuItem(
                         text = { Text("Excluir") },
                         modifier = Modifier.testTag("habit_delete_" + habit.id),
-                        onClick = { menuOpen = false; confirmDelete = true },
+                        onClick = { menuOpen = false; onDelete() },
                     )
                 }
             }
@@ -1000,29 +994,6 @@ private fun HabitCard(
         }
     }
 
-    // M4: excluir pede confirmação (apaga o histórico junto).
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Excluir hábito?") },
-            text = {
-                Text(
-                    "O hábito \"" + habit.name + "\" e todo o histórico " +
-                        "de check-ins dele são apagados. Não dá para desfazer.",
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { confirmDelete = false; onDelete() },
-                ) { Text("Excluir") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text("Cancelar")
-                }
-            },
-        )
-    }
 }
 
 // Linhas da grade seg–dom (2026-12-12).
