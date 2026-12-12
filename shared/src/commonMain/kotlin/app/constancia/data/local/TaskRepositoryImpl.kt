@@ -558,6 +558,10 @@ class TaskRepositoryImpl(
         reversalsMutex.withLock { pendingReversals.remove(id) }
         cancelReminderAlarms(id)
         withContext(Dispatchers.Default) {
+            // Sem depender de CASCADE (FK pode estar desligada):
+            // subtarefas e lembretes saem junto, sem órfãos.
+            queries.deleteSubtasksForTask(id)
+            queries.deleteRemindersForTask(id)
             queries.deleteTask(id)
         }
     }
