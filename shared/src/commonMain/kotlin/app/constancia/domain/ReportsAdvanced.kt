@@ -203,16 +203,28 @@ fun sleepLagPattern(
     val rateShort = overdueRate(short)
     val rateEnough = overdueRate(enough)
     val last = withSleep.maxByOrNull { it.date }
+    val moodShort = short.mapNotNull { it.mood?.toDouble() }.avgOrNull()
+    val moodEnough = enough.mapNotNull { it.mood?.toDouble() }.avgOrNull()
+    val ratio = if (rateEnough > 0.0 && rateShort > 0.0) {
+        rateShort / rateEnough
+    } else {
+        null
+    }
+    // Sem humor comparável e sem razão de atrasos não há conclusão
+    // p/ mostrar — o cartão da Hoje nascia com corpo vazio.
+    if ((moodShort == null || moodEnough == null) && ratio == null) {
+        return null
+    }
     return SleepLagPattern(
         shortNights = short.size,
         enoughNights = enough.size,
-        moodAfterShort = short.mapNotNull { it.mood?.toDouble() }.avgOrNull(),
-        moodAfterEnough = enough.mapNotNull { it.mood?.toDouble() }.avgOrNull(),
+        moodAfterShort = moodShort,
+        moodAfterEnough = moodEnough,
         energyAfterShort = short.mapNotNull { it.energy?.toDouble() }.avgOrNull(),
         energyAfterEnough = enough.mapNotNull { it.energy?.toDouble() }.avgOrNull(),
         overdueRateAfterShort = rateShort,
         overdueRateAfterEnough = rateEnough,
-        overdueRatio = if (rateEnough > 0.0 && rateShort > 0.0) rateShort / rateEnough else null,
+        overdueRatio = ratio,
         lastSleepHours = last?.sleepHours,
         lastSleepDate = last?.date?.toLocalDate(),
     )
