@@ -26,7 +26,9 @@ import app.constancia.model.SavedView
 import app.constancia.model.Session
 import app.constancia.model.Subtask
 import app.constancia.model.TaskItem
+import app.constancia.model.TaskDeletion
 import app.constancia.model.TaskList
+import app.constancia.model.TaskListDeletion
 import app.constancia.model.TaskOccurrence
 import app.constancia.model.TaskReminder
 import app.constancia.model.TaskViewOptions
@@ -560,6 +562,85 @@ class TaskRepositoryImpl(
         }
     }
 
+    override suspend fun deleteWithUndo(id: String): TaskDeletion? {
+        // Snapshot ANTES de apagar: linha, subtarefas e lembretes com
+        // os ids e created_at originais — o desfazer regrava igual.
+        val snapshot = withContext(Dispatchers.Default) {
+            val row = queries.selectTaskById(id).executeAsOneOrNull()
+                ?: return@withContext null
+            val subRows = queries.selectAllSubtasks().executeAsList()
+                .filter { it.task_id == id }
+            val reminderRows = queries.selectRemindersForTask(id)
+                .executeAsList()
+            val childCreatedAt = (subRows.map { it.id to it.created_at } +
+                reminderRows.map { it.id to it.created_at }).toMap()
+            TaskDeletion(
+                task = row.toModel(
+                    subRows.map { it.toModel() },
+                    reminderRows.map { it.toModel() },
+                ),
+                createdAt = row.created_at,
+                sortOrder = row.sort_order,
+                childCreatedAt = childCreatedAt,
+            )
+        } ?: return null
+        delete(id)
+        return snapshot
+    }
+
+    override suspend fun undoDelete(deletion: TaskDeletion) {
+        val task = deletion.task
+        withContext(Dispatchers.Default) {
+            // Filhos órfãos (FK desligada) saem antes de regravar —
+            // com FK ligada o CASCADE já os levou; o resultado é o
+            // mesmo snapshot, sem duplicar.
+            queries.deleteSubtasksForTask(task.id)
+            queries.deleteRemindersForTask(task.id)
+            queries.deleteTask(task.id)
+            queries.insertTask(
+                task.id,
+                task.title,
+                task.dueTime,
+                if (task.done) 1L else 0L,
+                task.date,
+                task.project.toDbValue(),
+                task.priority.toLong(),
+                task.dueDate,
+                task.session.name,
+                task.repeatRule,
+                task.deadlineDate,
+                task.durationMinutes?.toLong(),
+                task.completedAt,
+                task.reminderMinutesBefore?.toLong(),
+                task.repeatSpec,
+                task.note,
+                task.habitId,
+                task.listId,
+                deletion.createdAt,
+                deletion.sortOrder,
+            )
+            task.subtasks.forEach { sub ->
+                queries.insertSubtask(
+                    sub.id, task.id, sub.title,
+                    if (sub.done) 1L else 0L,
+                    sub.sortOrder.toLong(),
+                    deletion.childCreatedAt[sub.id]
+                        ?: Clock.System.now().toString(),
+                )
+            }
+            task.reminders.forEach { reminder ->
+                queries.insertTaskReminder(
+                    reminder.id, task.id, reminder.type.name,
+                    reminder.minuteOffset?.toLong(), reminder.atMillis,
+                    if (reminder.auto) 1L else 0L,
+                    deletion.childCreatedAt[reminder.id]
+                        ?: Clock.System.now().toString(),
+                )
+            }
+        }
+        refreshReminders(task.id)
+    }
+
     // -- Tarefas: recursos das Faixas 1 e 2 --
 
     override suspend fun rescheduleAllOverdue(
@@ -667,6 +748,50 @@ class TaskRepositoryImpl(
         withContext(Dispatchers.Default) {
             queries.setTaskList(listId, taskId)
         }
+
+    override suspend fun renameTaskList(id: String, name: String): Unit =
+        withContext(Dispatchers.Default) {
+            queries.renameTaskList(name.trim(), id)
+        }
+
+    override suspend fun deleteTaskListWithUndo(
+        id: String,
+    ): TaskListDeletion? {
+        val snapshot = withContext(Dispatchers.Default) {
+            val row = queries.selectTaskLists().executeAsList()
+                .firstOrNull { it.id == id } ?: return@withContext null
+            val taskIds = queries.selectAllTasks().executeAsList()
+                .filter { it.list_id == id }
+                .map { it.id }
+            TaskListDeletion(
+                list = TaskList(
+                    id = row.id,
+                    name = row.name,
+                    colorHex = row.color_hex,
+                    sortOrder = row.sort_order.toInt(),
+                ),
+                createdAt = row.created_at,
+                taskIds = taskIds,
+            )
+        } ?: return null
+        deleteTaskList(id)
+        return snapshot
+    }
+
+    override suspend fun undoDeleteTaskList(deletion: TaskListDeletion) {
+        withContext(Dispatchers.Default) {
+            queries.insertTaskList(
+                deletion.list.id,
+                deletion.list.name,
+                deletion.list.colorHex,
+                deletion.list.sortOrder.toLong(),
+                deletion.createdAt,
+            )
+            deletion.taskIds.forEach { taskId ->
+                queries.setTaskList(deletion.list.id, taskId)
+            }
+        }
+    }
 
     override fun templatesFlow(): Flow<List<TaskTemplate>> =
         combine(
