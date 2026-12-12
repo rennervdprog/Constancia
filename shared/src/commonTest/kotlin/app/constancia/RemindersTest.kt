@@ -5,16 +5,21 @@ import app.constancia.domain.missedReminders
 import app.constancia.domain.parseTimeOrNull
 import app.constancia.domain.reminderInstantMillis
 import app.constancia.domain.reminderLabel
+import app.constancia.domain.resolveReminderSpecs
 import app.constancia.domain.taskReminderInstantMillis
 import app.constancia.domain.taskReminderInstants
+import app.constancia.model.ReminderSpec
 import app.constancia.model.ReminderType
 import app.constancia.model.TaskItem
 import app.constancia.model.TaskReminder
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Item 9 — instante absoluto do lembrete da tarefa. */
 class RemindersTest {
@@ -173,5 +178,38 @@ class RemindersTest {
         assertEquals(1, missed.size)
         assertEquals("recent", missed.single().taskId)
         assertEquals(now - 3_600_000L, missed.single().instantMillis)
+    }
+
+    @Test
+    fun relativeWithoutDateAnchorsOnTimeOrDropsWithFlag() {
+        // Recomendação aprovada 2026-12-12: "!30m" sem data ancora no
+        // horário de hoje; sem data nem horário é descartado (quem
+        // chama avisa); com data, intacto.
+        val today = LocalDate(2026, 10, 20)
+        val rel = listOf(
+            ReminderSpec(ReminderType.RELATIVE, minuteOffset = 30),
+        )
+        val (anchored, droppedAnchored) = resolveReminderSpecs(
+            rel, dueDate = null, dueTime = "15:30", today = today,
+            timeZone = utc,
+        )
+        assertFalse(droppedAnchored)
+        assertEquals(ReminderType.ABSOLUTE, anchored.single().type)
+        // Hoje 15:30Z menos 30 min.
+        assertEquals(1792510200000L - 30 * 60_000L, anchored.single().atMillis)
+
+        val (droppedSpecs, dropped) = resolveReminderSpecs(
+            rel, dueDate = null, dueTime = null, today = today,
+            timeZone = utc,
+        )
+        assertTrue(dropped)
+        assertTrue(droppedSpecs.isEmpty())
+
+        val (kept, droppedKept) = resolveReminderSpecs(
+            rel, dueDate = "2026-10-21", dueTime = null, today = today,
+            timeZone = utc,
+        )
+        assertFalse(droppedKept)
+        assertEquals(rel, kept)
     }
 }
