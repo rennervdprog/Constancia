@@ -46,7 +46,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -150,6 +149,13 @@ fun TasksScreen(
             deps = deps,
             scope = scope,
             onCompleted = holder::onTaskCompleted,
+            onDeleted = holder::onTaskDeleted,
+            listName = task.listId?.let { id ->
+                holder.taskLists.firstOrNull { it.id == id }?.name
+            },
+            listColorHex = task.listId?.let { id ->
+                holder.taskLists.firstOrNull { it.id == id }?.colorHex
+            },
         )
     }
 
@@ -274,13 +280,7 @@ fun TasksScreen(
             }
         }
 
-        // R2.2: snackbar do desfazer, flutuando acima da barra inferior.
-        SnackbarHost(
-            hostState = holder.snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(start = 20.dp, end = 20.dp, bottom = 118.dp),
-        )
+        // Snackbar: host global no App (2026-12-12).
     }
 
     if (holder.showNewView) {
@@ -295,6 +295,15 @@ fun TasksScreen(
             onNameChange = holder::onNewListNameChange,
             onDismiss = holder::closeNewList,
             onCreate = holder::createList,
+        )
+    }
+    holder.renamingList?.let {
+        RenameTaskListDialog(
+            name = holder.renameListName,
+            error = holder.renameListError,
+            onNameChange = holder::onRenameListNameChange,
+            onDismiss = holder::closeRenameList,
+            onConfirm = holder::confirmRenameList,
         )
     }
     if (holder.showTemplates) {
@@ -316,6 +325,8 @@ fun TasksScreen(
             onDismiss = holder::closeListSheet,
             onSelect = holder::onListSelect,
             onNewList = holder::openNewList,
+            onRenameList = holder::openRenameList,
+            onDeleteList = holder::deleteList,
         )
     }
     if (holder.showFilters) {
