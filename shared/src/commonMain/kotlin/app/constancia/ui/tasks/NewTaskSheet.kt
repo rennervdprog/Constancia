@@ -81,6 +81,7 @@ import app.constancia.domain.effectiveRepeatSpec
 import app.constancia.domain.encodeRepeatSpec
 import app.constancia.domain.normalizedTimeOrNull
 import app.constancia.domain.repeatLabel
+import app.constancia.domain.resolveReminderSpecs
 import app.constancia.domain.sessionForHour
 import app.constancia.domain.sessionForTimeText
 import app.constancia.model.NewTask
@@ -882,13 +883,17 @@ fun NewTaskSheet(
                                 tag = "form_row_lembretes",
                                 onClick = { toggleRow("lembretes") },
                             ) {
-                        if (dueChoice == 0 && !repeatOn) {
-                            // Sem data e sem repetição não há âncora: lembrete
-                            // nenhum dispararia (auditoria 2026-10-30 — antes os
-                            // chips aceitavam a configuração em silêncio).
+                        if (dueChoice == 0 && !repeatOn &&
+                            normalizedTimeOrNull(timeText.trim()) == null
+                        ) {
+                            // Sem data, sem repetição e sem horário não há
+                            // âncora: lembrete nenhum dispararia (auditoria
+                            // 2026-10-30). Com horário, o relativo ancora
+                            // nele hoje (2026-12-12).
                             Text(
-                                text = "Escolha uma data acima (ou ative Repetir) " +
-                                    "para poder adicionar lembretes.",
+                                text = "Escolha uma data ou um horário acima " +
+                                    "(ou ative Repetir) para poder " +
+                                    "adicionar lembretes.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.onSurfaceVariant,
                             )
@@ -1188,6 +1193,23 @@ fun NewTaskSheet(
                                 "da data da tarefa."
                             return@CtaButton
                         }
+                        // Recomendação aprovada 2026-12-12: relativo sem
+                        // data ancora no horário de hoje; sem data nem
+                        // horário (ex.: escolheu lembrete e depois tirou
+                        // a data), nada de lembrete morto silencioso —
+                        // erro visível e o usuário corrige antes de salvar.
+                        val (finalReminderSpecs, reminderDropped) =
+                            resolveReminderSpecs(
+                                specs = reminderSpecs,
+                                dueDate = dueDate,
+                                dueTime = time,
+                                today = todayDate,
+                            )
+                        if (reminderDropped) {
+                            errorMsg = "O lembrete relativo precisa de " +
+                                "uma data ou um horário para disparar."
+                            return@CtaButton
+                        }
                         errorMsg = null
                         // T1 (trava final): com horário válido, a sessão
                         // salva é SEMPRE a derivada dele — mesmo que um
@@ -1209,12 +1231,12 @@ fun NewTaskSheet(
                             } ?: "",
                             deadlineDate = deadline,
                             durationMinutes = duration,
-                            reminderMinutesBefore = reminderSpecs
+                            reminderMinutesBefore = finalReminderSpecs
                                 .firstOrNull {
                                     it.type ==
                                         app.constancia.model.ReminderType.RELATIVE
                                 }?.minuteOffset,
-                            reminders = reminderSpecs,
+                            reminders = finalReminderSpecs,
                             habitId = habitId,
                             subtaskTitles = if (editing) {
                                 emptyList()
