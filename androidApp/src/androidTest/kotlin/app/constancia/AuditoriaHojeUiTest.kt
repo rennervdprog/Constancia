@@ -129,20 +129,34 @@ class AuditoriaHojeUiTest {
         composeRule.waitForIdle()
     }
 
-    private fun scrollUntilText(text: String, maxSwipes: Int = 12) {
+    private fun scrollUntilText(text: String, maxSwipes: Int = 16) {
         var tries = 0
         while (!nodesWith(text) && tries < maxSwipes) {
-            device.swipe(160, 500, 160, 220, 14)
+            device.swipe(160, 470, 160, 300, 14)
+            composeRule.waitForIdle()
+            tries++
+        }
+        // Se passou do alvo, volta procurando (lista não compõe o
+        // que ficou para trás).
+        tries = 0
+        while (!nodesWith(text) && tries < maxSwipes) {
+            device.swipe(160, 300, 160, 470, 14)
             composeRule.waitForIdle()
             tries++
         }
         waitText(text)
     }
 
-    private fun scrollUntilTag(tag: String, maxSwipes: Int = 12) {
+    private fun scrollUntilTag(tag: String, maxSwipes: Int = 16) {
         var tries = 0
         while (!nodesWithTag(tag) && tries < maxSwipes) {
-            device.swipe(160, 500, 160, 220, 14)
+            device.swipe(160, 470, 160, 300, 14)
+            composeRule.waitForIdle()
+            tries++
+        }
+        tries = 0
+        while (!nodesWithTag(tag) && tries < maxSwipes) {
+            device.swipe(160, 300, 160, 470, 14)
             composeRule.waitForIdle()
             tries++
         }
@@ -150,10 +164,18 @@ class AuditoriaHojeUiTest {
     }
 
     private fun clickBoxWithText(text: String) {
-        composeRule.onNode(
-            hasClickAction() and hasAnyDescendant(hasText(text)),
-            useUnmergedTree = true,
-        ).performSemanticsAction(SemanticsActions.OnClick)
+        // Texto clicável em si (ex.: "Ver relatórios") não tem o
+        // texto como descendente; botão/chip funde o clique no nó
+        // do texto. Tenta o nó do texto e cai p/ o ancestral.
+        val clicked = runCatching {
+            composeRule.onNodeWithText(text).performClick()
+        }.isSuccess
+        if (!clicked) {
+            composeRule.onAllNodes(
+                hasClickAction() and hasAnyDescendant(hasText(text)),
+                useUnmergedTree = true,
+            )[0].performSemanticsAction(SemanticsActions.OnClick)
+        }
         composeRule.waitForIdle()
     }
 
@@ -177,7 +199,7 @@ class AuditoriaHojeUiTest {
     private fun tapLowestText(text: String) {
         scrollUntilText(text)
         var rounds = 0
-        while (rounds < 8) {
+        while (rounds < 16) {
             composeRule.waitForIdle()
             val nodes = composeRule.onAllNodesWithText(text)
                 .fetchSemanticsNodes()
@@ -204,7 +226,7 @@ class AuditoriaHojeUiTest {
     private fun tapTagAtCenter(tag: String, index: Int = 0) {
         scrollUntilTag(tag)
         var rounds = 0
-        while (rounds < 8) {
+        while (rounds < 16) {
             composeRule.waitForIdle()
             val node = runCatching {
                 composeRule.onAllNodesWithTag(tag)[index].fetchSemanticsNode()
@@ -545,6 +567,9 @@ class AuditoriaHojeUiTest {
         waitText("05:00")
         clickBoxWithText("Iniciar foco")
         waitText("Focando…")
+        // Pausar antes do 1º segundo volta p/ "Pronto para
+        // começar" (restante == preset); espera o relógio andar.
+        Thread.sleep(1600)
         clickBoxWithText("Pausar")
         waitText("Pausado")
         clickBoxWithText("Cancelar")
