@@ -2,6 +2,7 @@ package app.constancia
 
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
@@ -172,6 +173,33 @@ class AuditoriaTarefas1UiTest {
         composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(text) }
     }
 
+    /**
+     * Geometria SEM recorte (positionInRoot + size), nunca
+     * boundsInRoot: boundsInRoot é recortado pela viewport, então
+     * um nó composto abaixo da dobra (a seção é um item só da
+     * LazyColumn: compor o item compõe as linhas fora da tela)
+     * colapsa no y=0/borda. Foi a causa dos roteiros 64/65 na run
+     * 48904114640 — detalhe aberto, mas lembretesY=[0.0] e o
+     * detailOpenFor não confirmava — e do roteiro 62: o
+     * tapCheckForTitle escolhia a bolinha pelo centro recortado
+     * (várias colapsadas no mesmo y), concluía a tarefa errada e
+     * a espera da ocorrência de amanhã de "Regar plantas" estourava
+     * na linha 691. Mesmo conserto do tapDayLetter da
+     * AuditoriaHabitos2UiTest. O clique por coordenada só acontece
+     * com o centro sem recorte dentro da zona segura, onde ele
+     * coincide com o centro visível.
+     */
+    private fun topY(node: SemanticsNode): Float = node.positionInRoot.y
+
+    private fun bottomY(node: SemanticsNode): Float =
+        node.positionInRoot.y + node.size.height
+
+    private fun centerY(node: SemanticsNode): Float =
+        node.positionInRoot.y + node.size.height / 2f
+
+    private fun centerX(node: SemanticsNode): Float =
+        node.positionInRoot.x + node.size.width / 2f
+
     /** Toca no centro real de um texto, rolando ate ele ficar visivel. */
     private fun tapTextAtCenter(text: String) {
         var rounds = 0
@@ -181,14 +209,17 @@ class AuditoriaTarefas1UiTest {
                 composeRule.onNodeWithText(text).fetchSemanticsNode()
             }.getOrNull()
             if (node != null) {
-                val b = node.boundsInRoot
+                // Centro sem recorte: abaixo da dobra o y real é
+                // > 485 (rola p/ cima); recortado ele colapsava
+                // p/ 0 e a rolagem ia p/ o sentido errado.
+                val cy = centerY(node)
                 when {
-                    b.center.y in 140f..485f -> {
-                        device.click(b.center.x.toInt(), b.center.y.toInt())
+                    cy in 140f..485f -> {
+                        device.click(centerX(node).toInt(), cy.toInt())
                         composeRule.waitForIdle()
                         return
                     }
-                    b.center.y > 485f ->
+                    cy > 485f ->
                         device.swipe(160, 470, 160, 330, 12)
                     else ->
                         device.swipe(160, 330, 160, 470, 12)
@@ -210,14 +241,17 @@ class AuditoriaTarefas1UiTest {
                 composeRule.onAllNodesWithTag(tag)[index].fetchSemanticsNode()
             }.getOrNull()
             if (node != null) {
-                val b = node.boundsInRoot
+                // Centro sem recorte: abaixo da dobra o y real é
+                // > 485 (rola p/ cima); recortado ele colapsava
+                // p/ 0 e a rolagem ia p/ o sentido errado.
+                val cy = centerY(node)
                 when {
-                    b.center.y in 140f..485f -> {
-                        device.click(b.center.x.toInt(), b.center.y.toInt())
+                    cy in 140f..485f -> {
+                        device.click(centerX(node).toInt(), cy.toInt())
                         composeRule.waitForIdle()
                         return
                     }
-                    b.center.y > 485f ->
+                    cy > 485f ->
                         device.swipe(160, 470, 160, 330, 12)
                     else ->
                         device.swipe(160, 330, 160, 470, 12)
@@ -417,23 +451,28 @@ class AuditoriaTarefas1UiTest {
         // busca por swipe parava com ela dentro da zona). Mesmo
         // padrão do expandDetailRow/detail_editar deste arquivo.
         composeRule.waitForIdle()
+        // Identidade pelo centro SEM recorte (ver topY): com a
+        // lista pousada longe, título e bolinhas abaixo da dobra
+        // colapsavam no mesmo y recortado e a "mais próxima" era
+        // outra tarefa (roteiro 62: concluía a errada e a
+        // ocorrência de amanhã nunca vinha).
         val titleNode = composeRule.onNodeWithText(title)
             .fetchSemanticsNode()
-        val ty = titleNode.boundsInRoot.center.y
+        val ty = centerY(titleNode)
         val checks = composeRule.onAllNodesWithTag("task_check")
             .fetchSemanticsNodes()
         val nearestIndex = checks.indices.minByOrNull {
-            kotlin.math.abs(checks[it].boundsInRoot.center.y - ty)
+            kotlin.math.abs(centerY(checks[it]) - ty)
         }
         if (nearestIndex == null ||
             kotlin.math.abs(
-                checks[nearestIndex].boundsInRoot.center.y - ty,
+                centerY(checks[nearestIndex]) - ty,
             ) > 60f
         ) {
             error(
                 "bolinha de '$title' não alinhada ao título " +
                     "(tituloY=$ty, checks=" +
-                    checks.map { it.boundsInRoot.center.y } + ")",
+                    checks.map { centerY(it) } + ")",
             )
         }
         composeRule.onAllNodesWithTag("task_check")[nearestIndex]
@@ -529,14 +568,19 @@ class AuditoriaTarefas1UiTest {
         // FECHAVA o que tinha aberto (roteiros 64/65). O guarda
         // da task_check interveniente também impede o falso
         // positivo simétrico (detalhe anterior ABAIXO do alvo).
+        // Toda a geometria é SEM recorte (ver topY): com
+        // boundsInRoot, a linha de lembretes abaixo da dobra
+        // colapsava p/ y=0, nunca ficava "abaixo do título" e o
+        // detalhe certo aberto não era confirmado (roteiros
+        // 64/65, run 48904114640: titulosY=[614.0]/[349.0],
+        // lembretesY=[0.0]).
         return titles.any { node ->
-            val t = node.boundsInRoot
             lembretes.any { lembrete ->
-                val l = lembrete.boundsInRoot
-                l.top >= t.bottom && l.top - t.top < 900f &&
+                topY(lembrete) >= bottomY(node) &&
+                    topY(lembrete) - topY(node) < 900f &&
                     checks.none { check ->
-                        val c = check.boundsInRoot
-                        c.top >= t.bottom && c.top < l.top
+                        topY(check) >= bottomY(node) &&
+                            topY(check) < topY(lembrete)
                     }
             }
         }
@@ -592,11 +636,11 @@ class AuditoriaTarefas1UiTest {
             if (nodesWithTag("detail_row_lembretes")) {
                 val titlesY = composeRule.onAllNodesWithText(title)
                     .fetchSemanticsNodes()
-                    .map { it.boundsInRoot.top }
+                    .map { topY(it) }
                 val lembretesY = composeRule
                     .onAllNodesWithTag("detail_row_lembretes")
                     .fetchSemanticsNodes()
-                    .map { it.boundsInRoot.top }
+                    .map { topY(it) }
                 error(
                     "detalhe composto mas não confirmado p/ " +
                         "'$title' (titulosY=$titlesY, " +
