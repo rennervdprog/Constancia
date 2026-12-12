@@ -2,7 +2,11 @@ package app.constancia
 
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -241,18 +245,44 @@ class AuditoriaTarefas1UiTest {
      */
     private fun awaitTextReal(text: String, maxSwipes: Int = 10) {
         if (nodesWith(text)) return
-        for (index in 0..30) {
+        // Cada seção é UM item da LazyColumn (RowsCard com todas as
+        // linhas): compor o item compõe todos os títulos dele,
+        // mesmo abaixo da dobra. O scrollToIndex é assíncrono e,
+        // no emulador lento, 100 ms não bastavam: a varredura
+        // atropelava os índices, pousava no FIM da lista e o alvo
+        // ficava acima/fora da zona tocável (regressão dos
+        // roteiros 62/64/65 na run 48900963241). Agora cada índice
+        // espera o texto pousar antes de avançar, e há uma segunda
+        // varredura de volta (descendo os índices) se a primeira
+        // passar do alvo.
+        fun scrollAndWait(index: Int): Boolean {
             val scrolled = runCatching {
                 composeRule.onNodeWithTag("tasks_list")
                     .performScrollToIndex(index)
             }.isSuccess
-            if (!scrolled) break
+            if (!scrolled) return false
+            repeat(4) {
+                composeRule.waitForIdle()
+                if (nodesWith(text)) return true
+                try { Thread.sleep(100) } catch (_: InterruptedException) { }
+            }
             composeRule.waitForIdle()
-            // O scrollToIndex é assíncrono: dá tempo de ele pousar
-            // antes de checar (e de o próximo índice atropelá-lo).
-            try { Thread.sleep(100) } catch (_: InterruptedException) { }
-            composeRule.waitForIdle()
-            if (nodesWith(text)) return
+            return nodesWith(text)
+        }
+        // Nº de itens da lista (CollectionInfo da LazyColumn):
+        // varrer só índices reais, sem clamp no fim repetindo a
+        // espera a cada índice inexistente.
+        val itemCount = runCatching {
+            composeRule.onNodeWithTag("tasks_list")
+                .fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.CollectionInfo)
+                ?.rowCount
+        }.getOrNull()?.takeIf { it > 0 } ?: 31
+        for (index in 0 until itemCount) {
+            if (scrollAndWait(index)) return
+        }
+        for (index in itemCount - 1 downTo 0) {
+            if (scrollAndWait(index)) return
         }
         var tries = 0
         while (!nodesWith(text) && tries < maxSwipes) {
@@ -378,37 +408,38 @@ class AuditoriaTarefas1UiTest {
         hideKeyboard()
         goTop()
         awaitTextReal(title)
-        var rounds = 0
-        while (rounds < 12) {
-            composeRule.waitForIdle()
-            val titleNode = runCatching {
-                composeRule.onNodeWithText(title).fetchSemanticsNode()
-            }.getOrNull()
-            val checks = composeRule.onAllNodesWithTag("task_check")
-                .fetchSemanticsNodes()
-            if (titleNode != null && checks.isNotEmpty()) {
-                val ty = titleNode.boundsInRoot.center.y
-                val nearest = checks.minByOrNull {
-                    kotlin.math.abs(it.boundsInRoot.center.y - ty)
-                }!!
-                val b = nearest.boundsInRoot
-                when {
-                    b.center.y in 140f..485f -> {
-                        device.click(b.center.x.toInt(), b.center.y.toInt())
-                        composeRule.waitForIdle()
-                        return
-                    }
-                    b.center.y > 485f ->
-                        device.swipe(160, 470, 160, 330, 12)
-                    else ->
-                        device.swipe(160, 330, 160, 470, 12)
-                }
-            } else {
-                device.swipe(160, 470, 160, 330, 12)
-            }
-            rounds++
+        // A bolinha da linha é a task_check alinhada ao título
+        // (mesmo cabeçalho da TodoRow: centros a poucos px). O
+        // clique é por SEMÂNTICA no handler real da bolinha, não
+        // por coordenada: com a varredura determinística do
+        // awaitTextReal a lista pode pousar no fim e a bolinha
+        // ficar fora da zona segura 140–485 sem rolagem que a
+        // traga de volta (roteiro 62, run 48900963241 — antes a
+        // busca por swipe parava com ela dentro da zona). Mesmo
+        // padrão do expandDetailRow/detail_editar deste arquivo.
+        composeRule.waitForIdle()
+        val titleNode = composeRule.onNodeWithText(title)
+            .fetchSemanticsNode()
+        val ty = titleNode.boundsInRoot.center.y
+        val checks = composeRule.onAllNodesWithTag("task_check")
+            .fetchSemanticsNodes()
+        val nearestIndex = checks.indices.minByOrNull {
+            kotlin.math.abs(checks[it].boundsInRoot.center.y - ty)
         }
-        error("bolinha de '$title' não ficou tocável")
+        if (nearestIndex == null ||
+            kotlin.math.abs(
+                checks[nearestIndex].boundsInRoot.center.y - ty,
+            ) > 60f
+        ) {
+            error(
+                "bolinha de '$title' não alinhada ao título " +
+                    "(tituloY=$ty, checks=" +
+                    checks.map { it.boundsInRoot.center.y } + ")",
+            )
+        }
+        composeRule.onAllNodesWithTag("task_check")[nearestIndex]
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
     }
 
     /** Abre o formulário de nova tarefa pelo botão central (+). */
@@ -482,30 +513,75 @@ class AuditoriaTarefas1UiTest {
         val lembretes = composeRule
             .onAllNodesWithTag("detail_row_lembretes")
             .fetchSemanticsNodes()
-            .firstOrNull() ?: return false
+        if (lembretes.isEmpty()) return false
         val titles = composeRule.onAllNodesWithText(title)
             .fetchSemanticsNodes()
+        val checks = composeRule.onAllNodesWithTag("task_check")
+            .fetchSemanticsNodes()
+        // Identidade sem depender de ordem: existe linha de
+        // lembretes abaixo do título, a distância de um detalhe
+        // (< 900 px em 320×640) e NENHUMA outra linha de tarefa
+        // (task_check) entre o título e ela. A versão anterior
+        // olhava só o PRIMEIRO detail_row_lembretes: com um
+        // detalhe anterior ainda expandido acima na mesma lista
+        // (expandedId é único, mas a linha anterior segue
+        // composta até o toque no alvo), ela respondia "não" com
+        // o detalhe certo já aberto — e o retry, que é toggle,
+        // FECHAVA o que tinha aberto (roteiros 64/65). O guarda
+        // da task_check interveniente também impede o falso
+        // positivo simétrico (detalhe anterior ABAIXO do alvo).
         return titles.any { node ->
             val t = node.boundsInRoot
-            val l = lembretes.boundsInRoot
-            l.top >= t.bottom && l.top - t.top < 900f
+            lembretes.any { lembrete ->
+                val l = lembrete.boundsInRoot
+                l.top >= t.bottom && l.top - t.top < 900f &&
+                    checks.none { check ->
+                        val c = check.boundsInRoot
+                        c.top >= t.bottom && c.top < l.top
+                    }
+            }
         }
     }
 
-    /** Expande o detalhe da tarefa (título único) tocando no título. */
+    /** Expande o detalhe da tarefa (título único) tocando na linha. */
     private fun expandDetail(title: String) {
         hideKeyboard()
         goTop()
         awaitTextReal(title)
-        // Toca e confere que o detalhe aberto é o DESTA tarefa;
-        // se o toque se perdeu (snackbar/nav por cima, fling),
-        // toca de novo em vez de seguir com detalhe alheio/nenhum.
+        // Toque por SEMÂNTICA no contêiner clicável da linha (o
+        // Row do cabeçalho da TodoRow, cujo descendente é o
+        // título): o handler real de expandir roda sem depender
+        // de coordenada — snackbar "Tarefa concluída", faixa
+        // fixa dos Próximos (stickyHeader) e a lista pousada no
+        // fim pela varredura do awaitTextReal engoliam o toque
+        // por coordenada ou o faziam cair no chip do dia. Mesmo
+        // padrão do clickSheetText da AuditoriaTarefas2.
+        // Título é TOGGLE: só repete o toque se NENHUM detalhe
+        // estiver composto (toque não abriu nada); se há detalhe
+        // composto mas não é o desta tarefa, repetir fecharia o
+        // certo — falha com diagnóstico em vez de alternar.
         repeat(3) {
             if (detailOpenFor(title)) {
                 composeRule.waitForIdle()
                 return
             }
-            tapTextAtCenter(title)
+            val rows = composeRule.onAllNodes(
+                hasClickAction() and
+                    hasAnyDescendant(hasText(title)),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes()
+            if (rows.size == 1) {
+                composeRule.onNode(
+                    hasClickAction() and
+                        hasAnyDescendant(hasText(title)),
+                    useUnmergedTree = true,
+                ).performSemanticsAction(SemanticsActions.OnClick)
+                composeRule.waitForIdle()
+            } else {
+                // Sem contêiner único (não esperado): volta ao
+                // toque por coordenada na zona segura.
+                tapTextAtCenter(title)
+            }
             repeat(15) {
                 if (detailOpenFor(title)) {
                     composeRule.waitForIdle()
@@ -514,11 +590,26 @@ class AuditoriaTarefas1UiTest {
                 try { Thread.sleep(200) } catch (_: InterruptedException) { }
                 composeRule.waitForIdle()
             }
+            if (nodesWithTag("detail_row_lembretes")) {
+                val titlesY = composeRule.onAllNodesWithText(title)
+                    .fetchSemanticsNodes()
+                    .map { it.boundsInRoot.top }
+                val lembretesY = composeRule
+                    .onAllNodesWithTag("detail_row_lembretes")
+                    .fetchSemanticsNodes()
+                    .map { it.boundsInRoot.top }
+                error(
+                    "detalhe composto mas não confirmado p/ " +
+                        "'$title' (titulosY=$titlesY, " +
+                        "lembretesY=$lembretesY); não repete o " +
+                        "toque p/ não fechar o detalhe aberto",
+                )
+            }
+            // Nenhum detalhe composto: o toque não abriu nada,
+            // repetir não fecha nada. Recompõe o título antes.
+            awaitTextReal(title)
         }
-        composeRule.waitUntil(timeoutMillis = 8000) {
-            detailOpenFor(title)
-        }
-        composeRule.waitForIdle()
+        error("detalhe de '$title' não abriu após 3 toques")
     }
 
     /**
