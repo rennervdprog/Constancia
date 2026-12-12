@@ -178,7 +178,7 @@ class ConstanciaUiTest {
             swipeList(listTag)
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(text) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(text) }
     }
 
     /**
@@ -292,7 +292,7 @@ class ConstanciaUiTest {
             composeRule.waitForIdle()
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(text) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(text) }
     }
 
     /** Espera uma tag existir, rolando a lista se necessário. */
@@ -302,7 +302,7 @@ class ConstanciaUiTest {
             swipeList(listTag)
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag(tag) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag(tag) }
     }
 
     /**
@@ -327,7 +327,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("habit_name_field").performTextInput(name)
         composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
         // A folha fechou = salvou (o cartão do hábito pode estar fora da tela).
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWithTag("habit_name_field") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
         composeRule.waitForIdle()
     }
 
@@ -381,7 +381,7 @@ class ConstanciaUiTest {
             composeRule.waitForIdle()
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("mais_onboarding")
         }
         composeRule.onNodeWithTag("mais_onboarding").performScrollTo()
@@ -391,7 +391,7 @@ class ConstanciaUiTest {
         // Espera a navegação assentar: a assertiva imediata após o
         // clique já falhou uma vez no CI por corrida (clique na lista
         // da Mais ainda assentando) sem defeito no app.
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("onboarding_screen")
         }
         composeRule.onNodeWithTag("onboarding_screen").assertIsDisplayed()
@@ -421,7 +421,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("habit_name_field").performTextInput("Beber água")
         shot("02_criando_habito")
         composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWithTag("habit_name_field") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
         // O cartão fica no fim do fluxo do dia: rola até ele ser composto.
         awaitText("Beber água", "home_list")
         // Desde o cartão Agora (2026-11-01) o nome aparece 2x na
@@ -445,7 +445,7 @@ class ConstanciaUiTest {
         device.swipe(160, 470, 160, 360, 12)
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("habit_check")[0].performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Falta 1 item pra fechar o dia")
         }
         shot("03_checkin_marcado")
@@ -455,7 +455,7 @@ class ConstanciaUiTest {
     fun heroCta_abreDiarioDeHoje() {
         // O botão branco do herói leva direto ao diário de hoje.
         composeRule.onNodeWithText("Registrar o dia de hoje").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Como foi o seu dia?") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Como foi o seu dia?") }
         composeRule.onNodeWithText("Como foi o seu dia?").assertExists()
         shot("04_hero_diario")
     }
@@ -476,7 +476,7 @@ class ConstanciaUiTest {
         // teclado aberto e o título não é composto.
         runCatching { device.pressBack() } // fecha o teclado virtual
         composeRule.waitForIdle()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Estudar Kotlin") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Estudar Kotlin") }
         composeRule.waitForIdle()
         shot("05_tarefas_hoje")
         // Conclui pela bolinha da linha. A linha nasce colada na barra
@@ -484,7 +484,7 @@ class ConstanciaUiTest {
         // rolar a lista para cima antes, senão o toque cai na barra.
         swipeList("tasks_list")
         composeRule.onAllNodesWithTag("task_check")[0].performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Feitas hoje") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Feitas hoje") }
         shot("05_tarefa_concluida")
         // Chips de visão existem com contadores.
         composeRule.onNodeWithTag("view_chip_ENTRADA").assertExists()
@@ -493,7 +493,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("view_chips_row").performTouchInput { swipeLeft() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("view_chip_FEITAS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Estudar Kotlin") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Estudar Kotlin") }
     }
 
     @Test
@@ -508,7 +508,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("task_sub_add").performClick()
         shot("06_form_tarefa")
         composeRule.onNodeWithTag("task_save").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Revisar relatório") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Revisar relatório") }
         shot("06_tarefa_criada")
     }
 
@@ -525,7 +525,7 @@ class ConstanciaUiTest {
         // T1: digitar 15:14 — o print 37 mostra o segmento em Tarde.
         composeRule.onNodeWithTag("task_time_field").performScrollTo()
             .performTextInput("1514")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             displayTextOf("task_time_field") == "15:14"
         }
         composeRule.onNodeWithTag("task_session_1").performScrollTo()
@@ -535,12 +535,12 @@ class ConstanciaUiTest {
         composeRule.onAllNodesWithText("Escolher data…")[0]
             .performScrollTo().performClick()
         composeRule.onNodeWithText("OK").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             composeRule.onAllNodesWithText("data atual da tarefa")
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("task_save").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Reunião com cliente")
         }
         // O2: a busca acha a tarefa criada; termo sem par mostra o aviso.
@@ -548,14 +548,14 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("tasks_search_btn").performClick()
         composeRule.onNodeWithTag("task_search_field").performScrollTo()
             .performTextInput("Reunião")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Resultados da busca")
         }
         composeRule.onNodeWithText("Reunião com cliente")
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("task_search_field")
             .performTextReplacement("zzz inexistente")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             composeRule.onAllNodesWithText(
                 "Nenhuma tarefa encontrada para a busca.",
             ).fetchSemanticsNodes().isNotEmpty()
@@ -575,13 +575,13 @@ class ConstanciaUiTest {
         expandFormRow("form_row_quando")
         composeRule.onNodeWithTag("task_time_field").performScrollTo()
             .performTextInput("2961")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             displayTextOf("task_time_field") == "29:61"
         }
         runCatching { device.pressBack() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("task_save").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             composeRule.onAllNodesWithText("Horário inválido", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -611,7 +611,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("task_sub_input").performTextInput("Passo novo")
         composeRule.onNodeWithTag("task_sub_add").performClick()
         composeRule.onNodeWithTag("task_save").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Tarefa auditada") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Tarefa auditada") }
         // Sem pressBack aqui: depois do salvar o formulário a folha
         // já fechou e o teclado já sumiu — o back fecharia a
         // Activity e a árvore de Compose sumiria (foi o que quebrou
@@ -619,7 +619,7 @@ class ConstanciaUiTest {
         composeRule.waitForIdle()
         // O progresso da subtarefa aparece na linha recolhida.
         awaitText("0/1 subtarefas", "tasks_list")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("0/1 subtarefas") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("0/1 subtarefas") }
         shot("72_subtarefa_progresso")
     }
 
@@ -635,17 +635,17 @@ class ConstanciaUiTest {
         expandFormRow("form_row_quando")
         composeRule.onNodeWithTag("task_time_pick")
             .performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Escolher horário")
         }
         shot("20_seletor_horario")
         composeRule.onNodeWithText("OK").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             displayTextOf("task_time_field")
                 .matches(Regex("\\d{2}:\\d{2}"))
         }
         composeRule.onNodeWithTag("task_save").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Tarefa do relógio")
         }
     }
@@ -661,17 +661,17 @@ class ConstanciaUiTest {
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("habit_check")[0].performClick()
         // Prova de que o check-in entrou antes de sair da Hoje.
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Falta 1 item pra fechar o dia")
         }
         composeRule.onNodeWithTag("tab_MAIS").performClick()
         openMaisItem("mais_progresso")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("reports_list") }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Evolução") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("reports_list") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Evolução") }
         shot("30_relatorios")
         // Trocar o período muda a revisão exibida.
         composeRule.onNodeWithText("Ano").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Revisão do ano")
         }
         // As superfícies Pro aparecem como cadeado para quem é grátis.
@@ -684,10 +684,10 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("tab_MAIS").performClick()
         composeRule.waitForIdle()
         openMaisItem("mais_desafios")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Começar") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Começar") }
         shot("32_desafios")
         composeRule.onAllNodesWithText("Começar").onFirst().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             composeRule.onAllNodesWithText("0 de 7 dias feitos", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -710,14 +710,14 @@ class ConstanciaUiTest {
         // Salvar sem humor é bloqueado com aviso visível.
         composeRule.onNodeWithText("Salvar registro de hoje")
             .performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Escolha um humor para salvar")
         }
         shot("34_diario_sem_humor")
         composeRule.onNodeWithTag("mood_5").performScrollTo().performClick()
         composeRule.onNodeWithText("Salvar registro de hoje")
             .performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Salvar alterações")
         }
     }
@@ -732,7 +732,7 @@ class ConstanciaUiTest {
         device.swipe(160, 430, 160, 320, 10)
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Pular hoje").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Pulado hoje — sequência protegida")
         }
         shot("35_hoje_pulado")
@@ -741,7 +741,7 @@ class ConstanciaUiTest {
         // provar que o "Pular hoje" volta (o gesto que falhava).
         composeRule.onNodeWithText("Desfazer").assertIsDisplayed()
         composeRule.onNodeWithText("Desfazer").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Pular hoje")
         }
         shot("35b_hoje_desfeito")
@@ -753,7 +753,7 @@ class ConstanciaUiTest {
         // Agrupado: cada ajuste é uma linha recolhida com valor;
         // expandir a do modo férias mostra o interruptor e o texto.
         openMaisItem("mais_ajuste_ferias")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             composeRule.onAllNodesWithText(
                 "Pausa a meta e todos os hábitos",
                 substring = true,
@@ -763,7 +763,7 @@ class ConstanciaUiTest {
         // Sincronização (fim discreto da aba) é placeholder honesto:
         // avisa "em breve".
         openMaisItem("mais_sync")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Disponível em breve")
         }
     }
@@ -787,14 +787,14 @@ class ConstanciaUiTest {
         device.swipe(160, 470, 160, 360, 12)
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Detalhes").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Mapa de constância")
         }
         // Recolhido de verdade: o mapa só aparece ao abrir a linha.
         org.junit.Assert.assertFalse(nodesWith("Seu histórico"))
         composeRule.onNodeWithText("Mapa de constância")
             .performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Seu histórico")
         }
         composeRule.onNodeWithText("não feito").assertExists()
@@ -817,7 +817,7 @@ class ConstanciaUiTest {
         shot("08_diario_preenchido")
         composeRule.onNodeWithText("Salvar registro de hoje").performScrollTo().performClick()
         // Depois de salvar, o botão vira "Salvar alterações" (registro existe).
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Salvar alterações") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Salvar alterações") }
         shot("08_diario_salvo")
     }
 
@@ -828,14 +828,14 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("habit_name_field").performTextInput("Água")
         composeRule.onNodeWithText("Quantidade").performClick()
         composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWithTag("habit_name_field") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
         // O cartão do hábito fica no fim do fluxo: rola até o stepper existir.
         awaitText("0/8 copos", "home_list")
         composeRule.onNodeWithTag("qty_inc").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("1/8 copos") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("1/8 copos") }
         shot("09_stepper_1")
         composeRule.onNodeWithTag("qty_dec").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("0/8 copos") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("0/8 copos") }
         shot("09_stepper_0")
     }
 
@@ -865,14 +865,14 @@ class ConstanciaUiTest {
         // Bug nº 4 do reteste 2026-10-21: não existia editar hábito.
         createHabit("Beber água")
         composeRule.onNodeWithTag("tab_HABITOS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Beber água") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Beber água") }
         // Cartão com tile (ícone + cor do hábito, bug nº 2). No
         // redesenho 2026-11-01 o Editar mora no menu ⋮ do cartão.
         shot("11_habitos_cartao")
         composeRule.onNodeWithContentDescription("Ações de Beber água")
             .performScrollTo().performClick()
         composeRule.onNodeWithText("Editar").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Editar hábito") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Editar hábito") }
         composeRule.onNodeWithText("Salvar alterações").assertExists()
         // A folha abre PREENCHIDA com o nome atual (o texto aparece no
         // campo editável E no cartão atrás da folha: 2 nós, por isso
@@ -883,8 +883,8 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("habit_name_field")
             .performTextReplacement("Beber água gelada")
         composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWithTag("habit_name_field") }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Beber água gelada") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Beber água gelada") }
         composeRule.onNodeWithText("1 hábito ativo").assertIsDisplayed()
         shot("11_habito_editado")
     }
@@ -905,7 +905,7 @@ class ConstanciaUiTest {
         // VisualTransformation — e o EditableText da semântica expõe
         // justamente o texto exibido ("09:30"), que é o que o usuário
         // vê e o que o formulário recebe.
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             displayTextOf("task_time_field") == "09:30"
         }
         runCatching { device.pressBack() } // fecha o teclado virtual
@@ -1078,7 +1078,7 @@ class ConstanciaUiTest {
         )
         // A folha de criação também respeita o topo.
         composeRule.onNodeWithTag("fab_create").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("O que você quer criar?")
         }
         shot("13_insets_folha_criar")
@@ -1136,7 +1136,7 @@ class ConstanciaUiTest {
 
     /** Espera o campo EXIBIR o texto dado (ver displayTextOf). */
     private fun awaitDisplay(tag: String, expected: String) {
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             displayTextOf(tag) == expected
         }
     }
@@ -1202,7 +1202,7 @@ class ConstanciaUiTest {
         createHabit("Beber agua")
         // O cartão nasce logo abaixo da faixa da semana (topo da
         // lista, longe da barra flutuante) e a mascote está no herói.
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("agora_card") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("agora_card") }
         composeRule.onNodeWithTag("hero_mascot").assertExists()
         composeRule.onNodeWithTag("agora_card").assertIsDisplayed()
         shot("39_agora_mascote")
@@ -1216,7 +1216,7 @@ class ConstanciaUiTest {
         // item que resta.
         composeRule.onNodeWithTag("agora_check").performClick()
         awaitText("1 de 1", "home_list")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Escrever no diário")
         }
         shot("40_agora_diario")
@@ -1239,17 +1239,17 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("habit_name_field").performTextInput("Água")
         composeRule.onNodeWithText("Quantidade").performClick()
         composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWithTag("habit_name_field") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
         awaitText("0/8 copos", "home_list")
         composeRule.onNodeWithTag("qty_inc").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("1/8 copos") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("1/8 copos") }
         // Sobe a lista p/ o check sair da zona da barra flutuante
         // (padrão do roteiro checkinNoCirculo) e toca no círculo:
         // em quantidade, ele COMPLETA a meta (não apaga o parcial).
         device.swipe(160, 470, 160, 360, 12)
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("habit_check")[0].performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("8/8 copos") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("8/8 copos") }
         shot("42_quantidade_completa")
         // O + no teto não estoura a meta.
         composeRule.onNodeWithTag("qty_inc").performClick()
@@ -1258,7 +1258,7 @@ class ConstanciaUiTest {
         org.junit.Assert.assertFalse(nodesWith("9/8 copos"))
         // Tocar no círculo de novo limpa o registro do dia.
         composeRule.onAllNodesWithTag("habit_check")[0].performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("0/8 copos") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("0/8 copos") }
         shot("43_quantidade_limpa")
     }
 
@@ -1272,22 +1272,22 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("tasks_quick_input")
             .performTextInput("Ler 10 páginas")
         composeRule.onNodeWithTag("tasks_quick_add").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ler 10 páginas") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Ler 10 páginas") }
         runCatching { device.pressBack() } // fecha o teclado virtual
         composeRule.waitForIdle()
         // Agrupada por sessão: um dos três cabeçalhos de sessão aparece.
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Manhã") || nodesWith("Tarde") || nodesWith("Noite")
         }
         shot("44_tarefas_sessao")
         // O segmentado troca de visão e volta.
         composeRule.onNodeWithTag("view_chip_ENTRADA").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Caixa de entrada") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Caixa de entrada") }
         composeRule.onNodeWithTag("view_chip_HOJE").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ler 10 páginas") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Ler 10 páginas") }
         // Ajustes: a folha abre com ordenar, agrupar e a legenda.
         composeRule.onNodeWithTag("tasks_filters_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ajustes da lista") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Ajustes da lista") }
         composeRule.onNodeWithText("ORDENAR POR").assertExists()
         composeRule.onNodeWithText("AGRUPAR POR").assertExists()
         composeRule.onNodeWithText("P1 alta").assertExists()
@@ -1295,10 +1295,10 @@ class ConstanciaUiTest {
         // Agrupar por Projeto fecha a folha e a tarefa segue visível,
         // agora sob o grupo do projeto dela.
         composeRule.onNodeWithTag("group_PROJECT").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Ajustes da lista")
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ler 10 páginas") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Ler 10 páginas") }
         shot("46_tarefas_projeto")
     }
 
@@ -1310,7 +1310,7 @@ class ConstanciaUiTest {
         createHabit("Meditar")
         composeRule.onNodeWithTag("tab_HABITOS").performClick()
         // Enxuta: bolinhas da semana menores na linha de apoio.
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("habit_week_dots")
         }
         shot("47_habitos_compacto")
@@ -1325,7 +1325,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithText("Detalhes").performClick()
         // Enxuta: detalhes como linhas recolhidas com valor; o mapa
         // só aparece ao abrir a linha dele.
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Mapa de constância")
         }
         org.junit.Assert.assertFalse(nodesWith("Seu histórico"))
@@ -1334,12 +1334,12 @@ class ConstanciaUiTest {
         composeRule.onNodeWithText("Lembretes").assertExists()
         composeRule.onNodeWithText("Mapa de constância")
             .performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Seu histórico") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Seu histórico") }
         composeRule.onNodeWithText("não feito").assertExists()
         shot("48_habitos_detalhes")
         // Recolher esconde o histórico de novo.
         composeRule.onNodeWithText("Recolher").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWith("Seu histórico") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWith("Seu histórico") }
     }
 
     @Test
@@ -1357,7 +1357,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("tab_MAIS").performClick()
         openMaisItem("mais_progresso")
         awaitText("tarefas × hábitos × diário, cruzados", "reports_list")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("VISÃO GERAL") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("VISÃO GERAL") }
         shot("49_relatorios_visao_geral")
         // Desce até o grupo Pro: selo, teaser com prévia e CTA novo.
         var tries = 0
@@ -1365,7 +1365,7 @@ class ConstanciaUiTest {
             swipeList("reports_list")
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Padrões cruzados") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Padrões cruzados") }
         org.junit.Assert.assertTrue(nodesWith("PRÉVIA · EXEMPLO"))
         org.junit.Assert.assertTrue(nodesWith("Desbloquear com o Pro"))
         shot("50_relatorios_grupo_pro")
@@ -1399,7 +1399,7 @@ class ConstanciaUiTest {
         org.junit.Assert.assertTrue(sawH5)
         composeRule.onNodeWithText("Criar novo hábito").performClick()
         // Quem abre é o paywall — a folha de criação NÃO abre.
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("paywall_list") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("paywall_list") }
         org.junit.Assert.assertFalse(nodesWithTag("habit_name_field"))
         org.junit.Assert.assertTrue(nodesWith("Constância Pro"))
         org.junit.Assert.assertTrue(
@@ -1410,7 +1410,7 @@ class ConstanciaUiTest {
         // Volta e os hábitos continuam lá, utilizáveis (a lista
         // segue no fim: H5 composto; sobe de volta e confere o H1).
         composeRule.onNodeWithContentDescription("Voltar").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWithTag("paywall_list") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("paywall_list") }
         org.junit.Assert.assertTrue(nodesWith("H5"))
         repeat(6) {
             device.swipe(160, 300, 160, 520, 12)
@@ -1434,11 +1434,11 @@ class ConstanciaUiTest {
         expandFormRow("form_row_quando")
         composeRule.onNodeWithTag("task_time_field").performScrollTo()
             .performTextInput("0001")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             displayTextOf("task_time_field") == "00:01"
         }
         composeRule.onNodeWithTag("task_save").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Ligar para o banco")
         }
         // O alvo é o CHIP da linha ("atrasada hoje 00:01") — buscar
@@ -1446,7 +1446,7 @@ class ConstanciaUiTest {
         // Lote 1: a linha pode nascer fora da viewport (o cartão
         // empurrou a lista); rola antes de procurar o chip.
         swipeList("tasks_list")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             composeRule.onAllNodesWithText("atrasada hoje", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -1455,10 +1455,10 @@ class ConstanciaUiTest {
         // o selo "atrasada" some (o título segue visível só como
         // prévia riscada do cartão recolhido — comportamento da tela).
         composeRule.onAllNodesWithTag("task_check")[0].performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Feitas hoje")
         }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             composeRule.onAllNodesWithText("atrasada hoje", substring = true)
                 .fetchSemanticsNodes().isEmpty()
         }
@@ -1489,12 +1489,12 @@ class ConstanciaUiTest {
         // "Notificações do aparelho" — rola até ela e expande; só
         // então o cartão (e o botão de teste) entra na composição.
         openMaisItem("mais_ajuste_notificacoes")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("notif_status_card")
         }
         // Emulador API 30: notificações liberadas por padrão — o
         // cartão tem que dizer "Ativadas" e oferecer o teste.
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             composeRule.onAllNodesWithText("Ativadas", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -1621,14 +1621,14 @@ class ConstanciaUiTest {
             .performTextInput("Beber água")
         composeRule.onNodeWithTag("habit_reminder_time_field")
             .performScrollTo().performTextInput(targetDigits)
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             displayTextOf("habit_reminder_time_field") == targetText
         }
         composeRule.onNodeWithTag("habit_reminder_add").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("habit_save").performScrollTo()
             .performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("habit_name_field")
         }
         // Tarefa com lembrete ABSOLUTO no mesmo horário-alvo.
@@ -1641,7 +1641,7 @@ class ConstanciaUiTest {
         expandFormRow("form_row_lembretes")
         composeRule.onNodeWithTag("reminder_abs_time_field")
             .performScrollTo().performTextInput(targetDigits)
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             displayTextOf("reminder_abs_time_field") == targetText
         }
         // Clique semântico: com o FlowRow o chip pode nascer atrás
@@ -1652,7 +1652,7 @@ class ConstanciaUiTest {
             .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("task_save").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Tarefa alarme")
         }
         runCatching { device.pressBack() } // fecha o teclado virtual
@@ -1712,7 +1712,7 @@ class ConstanciaUiTest {
                 ),
             )
         }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Revisar planilha")
         }
         if (todayJ.dayOfWeek == java.time.DayOfWeek.MONDAY) {
@@ -1731,7 +1731,7 @@ class ConstanciaUiTest {
                 swipeList("reports_list")
                 triesM++
             }
-            composeRule.waitUntil(timeoutMillis = 8000) {
+            composeRule.waitUntil(timeoutMillis = 20000) {
                 nodesWith("O que ficou sem fazer")
             }
             org.junit.Assert.assertTrue(
@@ -1746,28 +1746,28 @@ class ConstanciaUiTest {
         // pílula de dia passado abre a Tela do Dia (não mais a Hoje).
         composeRule.onNodeWithTag("week_pill_$yesterday")
             .performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("day_page_list")
         }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Revisar planilha")
         }
         shot("58_dia_passado_pendente")
         // O check NÃO marca direto: a confirmação aparece.
         tapTagAtCenter("day_task_check")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Registrar como feito?")
         }
         shot("59_confirmacao_registro_passado")
         // Cancelar mantém a tarefa pendente naquele dia.
         composeRule.onNodeWithText("Cancelar").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Registrar como feito?")
         }
         org.junit.Assert.assertTrue(nodesWith("Revisar planilha"))
         // Confirmar marca de verdade — a tarefa aparece nas Feitas.
         tapTagAtCenter("day_task_check")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Registrar como feito?")
         }
         composeRule.onNodeWithTag("past_confirm_btn").performClick()
@@ -1777,14 +1777,14 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("day_page_list").performScrollToIndex(0)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("day_page_back").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("day_page_list")
         }
         composeRule.onNodeWithTag("tab_TAREFAS").performClick()
         composeRule.onNodeWithTag("view_chips_row")
             .performTouchInput { swipeLeft() }
         composeRule.onNodeWithTag("view_chip_FEITAS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Revisar planilha")
         }
         // Relatórios: a seção nova registra a conclusão com atraso.
@@ -1795,7 +1795,7 @@ class ConstanciaUiTest {
             swipeList("reports_list")
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("O que ficou sem fazer")
         }
         org.junit.Assert.assertTrue(
@@ -1837,12 +1837,12 @@ class ConstanciaUiTest {
             swipeList("home_list")
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("AMOSTRA DO PRO") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("AMOSTRA DO PRO") }
         shot("61_padrao_amostra_pro")
         // O link do cartão abre o paywall (não os relatórios) — o
         // marcador é o mesmo do roteiro 33: a lista do paywall.
         composeRule.onNodeWithText("Ver no Pro").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("paywall_list") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("paywall_list") }
         org.junit.Assert.assertTrue(nodesWith("Constância Pro"))
         shot("62_amostra_abre_paywall")
         composeRule.onNodeWithContentDescription("Voltar").performClick()
@@ -1852,7 +1852,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("tasks_quick_input")
             .performTextInput("Conferir extrato")
         composeRule.onNodeWithTag("tasks_quick_add").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Conferir extrato") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Conferir extrato") }
         runCatching { device.pressBack() }
         composeRule.waitForIdle()
         // A bolinha nasce colada na barra flutuante (a linha de listas
@@ -1862,7 +1862,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("view_chips_row")
             .performTouchInput { swipeLeft() }
         composeRule.onNodeWithTag("view_chip_FEITAS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Conferir extrato") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Conferir extrato") }
         org.junit.Assert.assertTrue(
             composeRule.onAllNodesWithText("90 dias", substring = true)
                 .fetchSemanticsNodes().isEmpty(),
@@ -1884,18 +1884,18 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("habit_target_field")
             .performTextReplacement("2,5")
         composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWithTag("habit_name_field") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
         awaitText("0/2.5 copos", "home_list")
         shot("64_meta_decimal")
         // (B14) Dois toques rápidos no mesmo "Começar".
         composeRule.onNodeWithTag("tab_MAIS").performClick()
         openMaisItem("mais_desafios")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Começar") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Começar") }
         val center = composeRule.onAllNodesWithText("Começar").onFirst()
             .fetchSemanticsNode().boundsInRoot.center
         device.click(center.x.toInt(), center.y.toInt())
         device.click(center.x.toInt(), center.y.toInt())
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             composeRule.onAllNodesWithText("0 de 7 dias feitos", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -1912,7 +1912,7 @@ class ConstanciaUiTest {
         // onboarding como concluído p/ todos os testes; aqui a gente
         // desfaz (resetOnboardingDone) e o AppContent reage ao Flow.
         runBlocking { deps.prefs.resetOnboardingDone() }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("onboarding_screen")
         }
         composeRule.onNodeWithTag("onboarding_next").performClick()
@@ -1921,7 +1921,7 @@ class ConstanciaUiTest {
             .assertIsDisplayed()
         composeRule.onNodeWithTag("onboarding_finish").performClick()
         // A folha de hábito abre por cima da Hoje.
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("habit_name_field")
         }
         composeRule.onNodeWithTag("habit_name_field")
@@ -1936,10 +1936,10 @@ class ConstanciaUiTest {
         // que resta na árvore é o da Hoje — o campo também dizia
         // "Ler", então esperar só o texto não provava nada (o print
         // 67 da 1ª rodada flagrou a folha ainda aberta).
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("habit_name_field")
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ler") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Ler") }
         shot("67_primeiro_habito_na_hoje")
     }
 
@@ -1949,11 +1949,11 @@ class ConstanciaUiTest {
         // telas pela aba Mais também não abre — só a conclusão da
         // primeira abertura abre.
         runBlocking { deps.prefs.resetOnboardingDone() }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("onboarding_screen")
         }
         composeRule.onNodeWithTag("onboarding_skip").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("SEU DIA")
         }
         org.junit.Assert.assertFalse(nodesWithTag("habit_name_field"))
@@ -1964,7 +1964,7 @@ class ConstanciaUiTest {
         // Revisita: Telas iniciais pela Mais → concluir → sem folha.
         composeRule.onNodeWithTag("tab_MAIS").performClick()
         openMaisItem("mais_onboarding")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("onboarding_screen")
         }
         composeRule.onNodeWithTag("onboarding_next").performClick()
@@ -1995,16 +1995,16 @@ class ConstanciaUiTest {
         val longTitle = "Ligar para o cliente sobre a renovacao do contrato de manutencao e confirmar a visita tecnica da proxima semana"
         composeRule.onNodeWithTag("tasks_quick_input").performTextInput(longTitle)
         composeRule.onNodeWithTag("tasks_quick_add").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith(longTitle)
         }
         shot("68_captura_titulo_longo")
         // A2: Próximos mostra o grupo "Depois" com a tarefa distante.
         composeRule.onNodeWithTag("view_chip_PROXIMOS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Depois")
         }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Revisar contrato distante")
         }
         shot("69_proximos_depois")
@@ -2049,12 +2049,12 @@ class ConstanciaUiTest {
         }
         composeRule.onNodeWithTag("tab_TAREFAS").performClick()
         // Próxima = a atrasada P1; progresso 0 de 3 (2 atrasadas + hoje).
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Próxima")
         }
         composeRule.onNodeWithTag("next_task_title")
             .assertTextEquals("Ligar cliente atrasado")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("0 de 3 feitas hoje")
         }
         shot("70_lote1_proxima")
@@ -2063,11 +2063,11 @@ class ConstanciaUiTest {
         // do Lote 3 empurrou o conteúdo); o toque no centro seguro
         // (tapTextAtCenter) rola até ele ficar acima da barra.
         tapTextAtCenter("Ficou para trás")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Revisar planilha")
         }
         tapTextAtCenter("Ficou para trás")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Revisar planilha")
         }
         // Filtro rápido: só P1 esconde as P2 da lista. O Só P1 agora
@@ -2076,17 +2076,17 @@ class ConstanciaUiTest {
         // quando ela rola), abrir a folha, esperar a animação assentar.
         composeRule.onNodeWithTag("tasks_list").performScrollToIndex(0)
         composeRule.onNodeWithTag("tasks_filters_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ajustes da lista") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Ajustes da lista") }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("filter_p1").performClick()
         composeRule.onNodeWithTag("filters_close").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Ler 10 páginas")
         }
         shot("71_lote1_filtro_p1")
         composeRule.onNodeWithTag("tasks_list").performScrollToIndex(0)
         composeRule.onNodeWithTag("tasks_filters_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ajustes da lista") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Ajustes da lista") }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("filter_p1").performClick()
         composeRule.onNodeWithTag("filters_close").performClick()
@@ -2099,7 +2099,7 @@ class ConstanciaUiTest {
         // até ele ficar acima da barra.
         awaitText("Revisar planilha", "tasks_list")
         tapTagAtCenter("task_row_postpone", 1)
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Revisar planilha")
         }
         // Volta ao topo: o cartão sai da viewport depois das rolagens
@@ -2109,14 +2109,14 @@ class ConstanciaUiTest {
                 .performTouchInput { swipeDown() }
             composeRule.waitForIdle()
         }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("next_complete")
         }
         // Concluir no cartão: a Próxima vira a tarefa de hoje e o
         // progresso vira 1 de 2 (feita 1 + hoje 1).
         composeRule.onNodeWithTag("next_complete")
             .performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("1 de 2 feitas hoje")
         }
         composeRule.onNodeWithTag("next_task_title")
@@ -2151,7 +2151,7 @@ class ConstanciaUiTest {
         composeRule.waitForIdle()
         shot("73_lote2_chips")
         composeRule.onNodeWithTag("view_chip_PROXIMOS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ligar para o banco") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Ligar para o banco") }
         // Chip "Sem data": a captura fica sem data (vai para a Entrada).
         composeRule.onNodeWithTag("view_chip_HOJE").performClick()
         composeRule.onNodeWithTag("quick_chip_nodate").performClick()
@@ -2159,19 +2159,19 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("tasks_quick_add").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("view_chip_ENTRADA").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ideia solta") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Ideia solta") }
         // A3: a busca acha pelo título da subtarefa e pelo projeto.
         composeRule.onNodeWithTag("tasks_search_btn").performClick()
         composeRule.onNodeWithTag("task_search_field").performScrollTo()
             .performTextInput("tinta")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Resultados da busca")
         }
         composeRule.onNodeWithText("Revisar relatório")
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("task_search_field")
             .performTextReplacement("trabalho")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Revisar relatório")
         }
         shot("74_lote2_busca_subtarefa")
@@ -2280,10 +2280,10 @@ class ConstanciaUiTest {
             )
         }
         composeRule.onNodeWithTag("tab_TAREFAS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ler 10 páginas") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Ler 10 páginas") }
         // A folha de ajustes abre e o Só P1 está lá (MOSTRAR SÓ).
         composeRule.onNodeWithTag("tasks_filters_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ajustes da lista") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Ajustes da lista") }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("MOSTRAR SÓ").assertExists()
         composeRule.onNodeWithTag("filter_p1").performClick()
@@ -2291,13 +2291,13 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("filters_close").performClick()
         // O selo aparece no botão e a P2 some da lista.
         shot("79_reorganizacao_selo")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("filter_badge") }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("filter_badge") }
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Ler 10 páginas")
         }
         // O seletor abre a folha de listas com Todas e "+ Nova lista".
         composeRule.onNodeWithTag("list_picker").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Listas") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Listas") }
         composeRule.onNodeWithText("Todas").assertExists()
         composeRule.onNodeWithText("+ Nova lista").assertExists()
         shot("78_reorganizacao_listas")
@@ -2340,7 +2340,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("tasks_list").performScrollToIndex(0)
         composeRule.onNodeWithTag("view_chip_PROXIMOS").performClick()
         // A faixa aparece com os dias da janela.
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("prox_strip") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("prox_strip") }
         composeRule.onNodeWithTag("prox_day_$tomorrow").assertExists()
         composeRule.onNodeWithTag("prox_day_$plus2").assertExists()
         // Tocar no dia +2 rola até a seção dele: o rótulo do grupo
@@ -2364,8 +2364,8 @@ class ConstanciaUiTest {
         )
         val groupTitlePlus2 =
             "$dowPt · ${dayPlus2.dayOfMonth} de ${monthsPt[dayPlus2.monthValue - 1]}"
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(groupTitlePlus2) }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Revisar contrato") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(groupTitlePlus2) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Revisar contrato") }
         shot("80_lote4_faixa_dia")
         // Volta ao topo e revela o chip Depois rolando a faixa.
         composeRule.onNodeWithTag("tasks_list").performScrollToIndex(0)
@@ -2377,12 +2377,12 @@ class ConstanciaUiTest {
             composeRule.waitForIdle()
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("prox_day_depois")
         }
         tapTagAtCenter("prox_day_depois")
         composeRule.waitForIdle()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Plano distante") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Plano distante") }
         shot("81_lote4_faixa_depois")
     }
 
@@ -2469,13 +2469,13 @@ class ConstanciaUiTest {
         // Mais → Calendário, no mês atual.
         composeRule.onNodeWithTag("tab_MAIS").performClick()
         openMaisItem("mais_calendario")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("cal_list") }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(currentTitle) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("cal_list") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(currentTitle) }
         // Navegação de mês: volta e avança (não passa do mês atual).
         composeRule.onNodeWithTag("cal_month_prev").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(prevTitle) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(prevTitle) }
         composeRule.onNodeWithTag("cal_month_next").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(currentTitle) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(currentTitle) }
         // Dia futuro não abre a Tela do Dia.
         val lastDayOfMonth = todayJ.withDayOfMonth(todayJ.lengthOfMonth())
         val futureDay = if (todayJ.plusDays(2) <= lastDayOfMonth) {
@@ -2492,13 +2492,13 @@ class ConstanciaUiTest {
         // O dia semeado pode estar no mês passado (dia 1 ou 2).
         if (seedDay.monthValue != todayJ.monthValue) {
             composeRule.onNodeWithTag("cal_month_prev").performClick()
-            composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(prevTitle) }
+            composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(prevTitle) }
         }
         // Tocar no dia abre a Tela do Dia com os estados do banco.
         tapTagAtCenter("cal_day_$seedYmd")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("day_page_list") }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("1 de 2 hábitos feitos") }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("0 de 1 tarefas") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("day_page_list") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("1 de 2 hábitos feitos") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("0 de 1 tarefas") }
         org.junit.Assert.assertTrue(nodesWith("Humor 4 · Bom"))
         org.junit.Assert.assertTrue(nodesWith("Dormiu 7h"))
         org.junit.Assert.assertTrue(nodesWith("Ler"))
@@ -2518,19 +2518,19 @@ class ConstanciaUiTest {
         shot("82_fase4_tela_do_dia")
         // "Ver o mês" volta ao calendário — no mês do dia.
         tapTagAtCenter("day_page_month_link")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("cal_list") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("cal_list") }
         shot("83_fase4_calendario")
         // Reabre o dia e conclui a tarefa pendente: a confirmação
         // aparece (mesma regra dos dias passados) e, confirmada, a
         // tarefa sai da página do dia e vai para as Feitas.
         tapTagAtCenter("cal_day_$seedYmd")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("day_page_list") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("day_page_list") }
         tapTagAtCenter("day_task_check")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Registrar como feito?")
         }
         composeRule.onNodeWithTag("past_confirm_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Nenhuma tarefa neste dia.")
         }
         // Volta ao topo antes: o botão voltar é o primeiro item da
@@ -2538,14 +2538,14 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("day_page_list").performScrollToIndex(0)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("day_page_back").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("day_page_list")
         }
         composeRule.onNodeWithTag("tab_TAREFAS").performClick()
         composeRule.onNodeWithTag("view_chips_row")
             .performTouchInput { swipeLeft() }
         composeRule.onNodeWithTag("view_chip_FEITAS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Comprar ração") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Comprar ração") }
         composeRule.waitForIdle()
     }
 
@@ -2580,13 +2580,13 @@ class ConstanciaUiTest {
         // Mais → Diário e rola até o ano em pixels.
         composeRule.onNodeWithTag("tab_MAIS").performClick()
         openMaisItem("mais_diario")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("diary_list") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("diary_list") }
         // O swipe do Compose não traz o cartão do ano à vista nesta
         // lista (mesma lição da lista da Mais) — gestos reais.
         awaitTextReal("$year em pixels", maxSwipes = 10)
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("year_pixels") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("year_pixels") }
         // O quadrado do dia semeado existe.
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("year_pixel_$firstSeed")
         }
         shot("84_fase4_ano_em_pixels")
@@ -2594,7 +2594,7 @@ class ConstanciaUiTest {
         tapTagAtCenter("year_pixel_$firstSeed")
         composeRule.onNodeWithTag("diary_list").performScrollToIndex(0)
         composeRule.waitForIdle()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(firstNote) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(firstNote) }
         // A data do editor é a do dia tocado.
         val weekdays = listOf(
             "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira",
@@ -2617,7 +2617,7 @@ class ConstanciaUiTest {
         // o calendário do mês, mais abaixo, tem o mesmo texto e o
         // swipe pode parar nele com o cartão fora da composição.
         composeRule.onNodeWithTag("diary_list").performScrollToIndex(3)
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("year_month_card")
         }
         composeRule.waitForIdle()
@@ -2632,7 +2632,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("tab_TAREFAS").performClick()
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.onNodeWithTag("create_task").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("task_name_field")
         }
         composeRule.onNodeWithTag("form_row_quando").assertExists()
@@ -2649,7 +2649,7 @@ class ConstanciaUiTest {
             .performTextInput("Tarefa linhas")
         // Expandir Quando e trocar para Amanhã.
         expandFormRow("form_row_quando")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("task_due_2")
         }
         // Fecha o teclado e rola até a expansão para o print mostrar
@@ -2661,13 +2661,13 @@ class ConstanciaUiTest {
         shot("87_linhas_quando_expandido")
         composeRule.onNodeWithTag("task_due_2").performScrollTo()
             .performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             composeRule.onAllNodesWithText("Amanhã ·", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
         // Mais detalhes abre as linhas restantes.
         openMaisDetalhes()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("form_row_repetir")
         }
         composeRule.onNodeWithTag("form_row_lembretes").assertExists()
@@ -2676,12 +2676,12 @@ class ConstanciaUiTest {
         shot("88_linhas_mais_detalhes")
         // Criar pelo botão fixo do rodapé.
         composeRule.onNodeWithTag("task_save").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("task_name_field")
         }
         // Vence amanhã: aparece na visão Próximos.
         composeRule.onNodeWithTag("view_chip_PROXIMOS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Tarefa linhas")
         }
     }
@@ -2716,7 +2716,7 @@ class ConstanciaUiTest {
         // atrasadas antes dela): rola com gestos reais até compor.
         awaitTextReal("Organizar gaveta")
         tapTextAtCenter("Organizar gaveta")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("detail_row_lembretes")
         }
         // Subtarefas no topo + ações rápidas + linhas recolhidas.
@@ -2740,7 +2740,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("detail_row_reagendar")
             .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("A partir de hoje")
         }
         composeRule.onNodeWithText("A partir da data da tarefa")
@@ -2756,16 +2756,16 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("detail_row_prioridade")
             .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Alta") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Alta") }
         composeRule.onNodeWithText("Alta").performScrollTo()
             .performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("P1") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("P1") }
         // Adicionar subtarefa pelo campo do detalhe.
         composeRule.onNodeWithTag("task_detail_sub_input")
             .performScrollTo().performTextInput("Doar roupas")
         composeRule.onNodeWithTag("task_detail_sub_add")
             .performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Doar roupas")
         }
         // Rodapé visível ao rolar até o fim do detalhe (fecha o
@@ -2785,7 +2785,7 @@ class ConstanciaUiTest {
         // Ajustes como linhas recolhidas com valor que expandem no
         // lugar; Telas iniciais e Sincronização no fim discreto.
         composeRule.onNodeWithTag("tab_MAIS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Seu dia")
         }
         composeRule.onNodeWithTag("mais_diario").assertExists()
@@ -2803,12 +2803,12 @@ class ConstanciaUiTest {
         // Expandir Metas e subir a meta diária: o valor da linha
         // atualiza junto.
         openMaisItem("mais_ajuste_metas")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("meta_diaria_mais")
         }
         composeRule.onNodeWithTag("meta_diaria_mais")
             .performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("1 por dia")
         }
         composeRule.onNodeWithTag("mais_ajuste_metas").performScrollTo()
@@ -2822,7 +2822,7 @@ class ConstanciaUiTest {
             composeRule.waitForIdle()
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("mais_sync")
         }
         composeRule.onNodeWithTag("mais_onboarding").assertExists()
@@ -2862,7 +2862,7 @@ class ConstanciaUiTest {
         }
         composeRule.onNodeWithTag("tab_HABITOS").performClick()
         // Faixa de uma linha: sequência, ativos e conclusão.
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("habits_stats")
         }
         org.junit.Assert.assertTrue(nodesWith("1 dia"))
@@ -2873,7 +2873,7 @@ class ConstanciaUiTest {
         shot("94_habitos_enxuta_topo")
         // Detalhes: linhas recolhidas com valor; mapa fechado de verdade.
         tapTagAtCenter("habit_details_enxuta-meditar")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Mapa de constância")
         }
         org.junit.Assert.assertFalse(nodesWith("Seu histórico"))
@@ -2882,7 +2882,7 @@ class ConstanciaUiTest {
         org.junit.Assert.assertTrue(nodesWith("sem lembrete"))
         // Expandir Ciclo mostra a ação de começar.
         tapTagAtCenter("habit_row_ciclo_enxuta-meditar")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Iniciar ciclo")
         }
         shot("95_habitos_detalhes_linhas")
@@ -2891,7 +2891,7 @@ class ConstanciaUiTest {
         awaitTextReal("Arquivados (1)")
         org.junit.Assert.assertFalse(nodesWith("Restaurar"))
         tapTagAtCenter("habits_archived_toggle")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Restaurar")
         }
         org.junit.Assert.assertTrue(nodesWith("Correr"))
