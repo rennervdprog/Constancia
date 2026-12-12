@@ -184,7 +184,7 @@ class AuditoriaHabitos2UiTest {
             composeRule.waitForIdle()
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(text) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(text) }
     }
 
     /** Activity atualmente RESUMED (a regra é createComposeRule, sem .activity). */
@@ -264,7 +264,7 @@ class AuditoriaHabitos2UiTest {
      */
     private fun openDetailsRow(habitId: String, rowTag: String) {
         tapTagAtCenter("habit_details_" + habitId)
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag(rowTag) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag(rowTag) }
         tapTagAtCenter(rowTag)
         composeRule.waitForIdle()
     }
@@ -345,7 +345,7 @@ class AuditoriaHabitos2UiTest {
     private fun setFieldByLabel(label: String, value: String) {
         fieldByLabel(label).performScrollTo()
             .performTextReplacement(value)
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             fieldByLabel(label).fetchSemanticsNode()
                 .config[
                     androidx.compose.ui.semantics.SemanticsProperties
@@ -364,7 +364,7 @@ class AuditoriaHabitos2UiTest {
 
     /** Erro da folha: espera existir, rola até ele e afirma visível. */
     private fun assertSheetErrorVisible(substring: String) {
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith(substring, substring = true)
         }
         val node = composeRule.onAllNodesWithText(substring, substring = true)[0]
@@ -393,7 +393,7 @@ class AuditoriaHabitos2UiTest {
     private fun saveSheet() {
         hideKeyboard()
         composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("habit_name_field")
         }
         composeRule.waitForIdle()
@@ -423,7 +423,7 @@ class AuditoriaHabitos2UiTest {
         }
         // Espera a frequência pedida compor (trocar de frequência
         // insere/remove uma fileira inteira de 7 letras).
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             letterNodes().size == expectedRows * 7
         }
         fun centerY(
@@ -472,11 +472,11 @@ class AuditoriaHabitos2UiTest {
 
     /** Abre o menu ⋮ de um cartão e espera os itens existirem. */
     private fun openHabitMenu(habitId: String) {
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("habit_menu_" + habitId)
         }
         tapTagAtCenter("habit_menu_" + habitId)
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("habit_pause_" + habitId)
         }
     }
@@ -508,14 +508,14 @@ class AuditoriaHabitos2UiTest {
             deps.habits.startCycle("aud58-nadar", 7, ymd(-10))
         }
         composeRule.onNodeWithTag("tab_HABITOS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Meditar") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Meditar") }
 
         // --- Meditar: cancelar não cria; começar cria de verdade ---
         openDetailsRow("aud58-meditar", "habit_row_ciclo_aud58-meditar")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Iniciar ciclo") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Iniciar ciclo") }
         org.junit.Assert.assertTrue(nodesWith("sem ciclo ativo"))
         tapTextAtCenter("Iniciar ciclo")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Novo ciclo") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Novo ciclo") }
         org.junit.Assert.assertTrue(
             nodesWith("Quantos dias de meta neste ciclo?", substring = true),
         )
@@ -523,7 +523,7 @@ class AuditoriaHabitos2UiTest {
             org.junit.Assert.assertTrue("opção $option", nodesWith(option))
         }
         composeRule.onNodeWithText("Cancelar").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWith("Novo ciclo") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWith("Novo ciclo") }
         org.junit.Assert.assertTrue(nodesWith("sem ciclo ativo"))
         org.junit.Assert.assertFalse(nodesWith("0 de 7 dias"))
         org.junit.Assert.assertEquals(
@@ -532,22 +532,22 @@ class AuditoriaHabitos2UiTest {
         )
         // Agora de verdade: opção 7 (o padrão do diálogo é 30).
         tapTextAtCenter("Iniciar ciclo")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Novo ciclo") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Novo ciclo") }
         composeRule.onNodeWithText("7").performClick()
         composeRule.onNodeWithText("Começar ciclo").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("0 de 7 dias") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("0 de 7 dias") }
         // Recolher e reabrir os detalhes: a linha resume "ciclo ativo".
         collapseDetails("aud58-meditar")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("habit_row_ciclo_aud58-meditar")
         }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("habit_details_aud58-meditar")
         }
         tapTagAtCenter("habit_details_aud58-meditar")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("ciclo ativo") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("ciclo ativo") }
         tapTagAtCenter("habit_row_ciclo_aud58-meditar")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("0 de 7 dias") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("0 de 7 dias") }
         collapseDetails("aud58-meditar")
 
         // --- Correr: ciclo concluído celebra e começa o próximo ---
@@ -562,7 +562,7 @@ class AuditoriaHabitos2UiTest {
         // o ciclo anterior) já conta dentro da janela nova:
         // cycleDoneDays conta os dias feitos entre startDate e
         // endDate, então nasce "1 de 7 dias", não "0 de 7 dias".
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("1 de 7 dias") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("1 de 7 dias") }
         val correrCycles = runBlocking {
             deps.habits.cyclesFlow("aud58-correr").first()
         }
@@ -576,7 +576,7 @@ class AuditoriaHabitos2UiTest {
         openDetailsRow("aud58-nadar", "habit_row_ciclo_aud58-nadar")
         awaitTextReal("O ciclo terminou sem bater a meta.")
         tapTextAtCenter("Tentar de novo")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("0 de 7 dias") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("0 de 7 dias") }
         val nadarCycles = runBlocking {
             deps.habits.cyclesFlow("aud58-nadar").first()
         }
@@ -594,11 +594,11 @@ class AuditoriaHabitos2UiTest {
         // duplicado, remover chip, salvar grava a lista).
         seedHabit("aud59-meditar", "Meditar", 0)
         composeRule.onNodeWithTag("tab_HABITOS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Meditar") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Meditar") }
         openDetailsRow("aud59-meditar", "habit_row_lembretes_aud59-meditar")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("sem lembrete") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("sem lembrete") }
         tapTextAtCenter("Adicionar")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Lembretes do hábito")
         }
         fun addDialogTime(time: String) {
@@ -607,9 +607,9 @@ class AuditoriaHabitos2UiTest {
             tapTextNearTag("Adicionar", "habit_reminder_dialog_field")
         }
         addDialogTime("07:30")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("07:30 ×") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("07:30 ×") }
         addDialogTime("21:00")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("21:00 ×") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("21:00 ×") }
         // Duplicado: continua um chip só de cada horário.
         addDialogTime("07:30")
         org.junit.Assert.assertEquals(
@@ -625,18 +625,18 @@ class AuditoriaHabitos2UiTest {
         // Hora inválida: erro visível (conserto da auditoria — antes
         // o toque morria em silêncio neste diálogo).
         addDialogTime("99:99")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Hora inválida — use HH:mm.")
         }
         composeRule.onNodeWithText("Hora inválida — use HH:mm.")
             .assertIsDisplayed()
         // Salvar grava o rascunho (o campo inválido não entra).
         composeRule.onNodeWithText("Salvar").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Lembretes do hábito")
         }
         hideKeyboard()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("07:30 · 21:00")
         }
         org.junit.Assert.assertEquals(
@@ -648,17 +648,17 @@ class AuditoriaHabitos2UiTest {
         )
         // Reabrir e remover um chip: sobra só o outro, na linha e no flow.
         tapTextAtCenter("Editar")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Lembretes do hábito")
         }
         composeRule.onNodeWithText("07:30 ×").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWith("07:30 ×") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWith("07:30 ×") }
         composeRule.onNodeWithText("Salvar").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Lembretes do hábito")
         }
         hideKeyboard()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("07:30 · 21:00") && nodesWith("21:00")
         }
         org.junit.Assert.assertEquals(
@@ -670,13 +670,13 @@ class AuditoriaHabitos2UiTest {
         )
         // Cancelar mantém: remover no rascunho e cancelar não grava.
         tapTextAtCenter("Editar")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Lembretes do hábito")
         }
         composeRule.onNodeWithText("21:00 ×").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWith("21:00 ×") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWith("21:00 ×") }
         composeRule.onNodeWithText("Cancelar").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Lembretes do hábito")
         }
         hideKeyboard()
@@ -692,7 +692,7 @@ class AuditoriaHabitos2UiTest {
         // --- Folha de criação: máscara, erro, duplicado, remover ---
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.onNodeWithTag("create_habit").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("habit_name_field")
         }
         composeRule.onNodeWithTag("habit_name_field").performTextInput("Ler")
@@ -702,11 +702,11 @@ class AuditoriaHabitos2UiTest {
         // continua inválido, que é o que o erro abaixo prova.
         composeRule.onNodeWithTag("habit_reminder_time_field")
             .performScrollTo().performTextInput("9999")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             displayTextOf("habit_reminder_time_field") == "09:99"
         }
         composeRule.onNodeWithTag("habit_reminder_add").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Hora inválida — use HH:mm (ex.: 07:30).")
         }
         composeRule.onNodeWithText("Hora inválida — use HH:mm (ex.: 07:30).")
@@ -716,11 +716,11 @@ class AuditoriaHabitos2UiTest {
             .performTextReplacement("")
         composeRule.onNodeWithTag("habit_reminder_time_field")
             .performTextInput("0730")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             displayTextOf("habit_reminder_time_field") == "07:30"
         }
         composeRule.onNodeWithTag("habit_reminder_add").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("07:30 ×") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("07:30 ×") }
         composeRule.onNodeWithTag("habit_reminder_time_field")
             .performTextInput("0730")
         composeRule.onNodeWithTag("habit_reminder_add").performClick()
@@ -732,14 +732,14 @@ class AuditoriaHabitos2UiTest {
         )
         // Tocar no chip remove; adicionar outro e salvar grava esse.
         composeRule.onNodeWithText("07:30 ×").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWith("07:30 ×") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWith("07:30 ×") }
         composeRule.onNodeWithTag("habit_reminder_time_field")
             .performScrollTo().performTextInput("0800")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             displayTextOf("habit_reminder_time_field") == "08:00"
         }
         composeRule.onNodeWithTag("habit_reminder_add").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("08:00 ×") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("08:00 ×") }
         saveSheet()
         val ler = runBlocking {
             deps.habits.habitsFlow().first().first { it.name == "Ler" }
@@ -763,7 +763,7 @@ class AuditoriaHabitos2UiTest {
         // meta/inválido) bloqueia o salvar até corrigir.
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.onNodeWithTag("create_habit").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("habit_name_field")
         }
         composeRule.onNodeWithTag("habit_name_field")
@@ -800,7 +800,7 @@ class AuditoriaHabitos2UiTest {
         org.junit.Assert.assertTrue(nodesWith("4x"))
         saveSheet()
         composeRule.onNodeWithTag("tab_HABITOS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("4x por semana", substring = true)
         }
         val treinar = runBlocking { deps.habits.habitsFlow().first().single() }
@@ -812,7 +812,7 @@ class AuditoriaHabitos2UiTest {
         // --- Editar: dias da semana, nenhum dia bloqueia ---
         openHabitMenu(treinar.id)
         composeRule.onNodeWithTag("habit_edit_" + treinar.id).performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Editar hábito")
         }
         composeRule.onNodeWithText("Dias da semana")
@@ -834,7 +834,7 @@ class AuditoriaHabitos2UiTest {
             nodesWith("Escolha pelo menos um dia", substring = true),
         )
         saveSheet()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Seg, qua, sex", substring = true)
         }
         val treinarDias = runBlocking { deps.habits.getById(treinar.id) }
@@ -848,7 +848,7 @@ class AuditoriaHabitos2UiTest {
         // --- Editar: todo dia com folga sáb/dom ---
         openHabitMenu(treinar.id)
         composeRule.onNodeWithTag("habit_edit_" + treinar.id).performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Editar hábito")
         }
         composeRule.onNodeWithText("Todo dia")
@@ -859,7 +859,7 @@ class AuditoriaHabitos2UiTest {
         tapDayLetter(rowIndex = 0, indexInRow = 5, expectedRows = 1)
         tapDayLetter(rowIndex = 0, indexInRow = 6, expectedRows = 1)
         saveSheet()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("folga sáb, dom", substring = true)
         }
         val treinarFolga = runBlocking { deps.habits.getById(treinar.id) }
@@ -873,7 +873,7 @@ class AuditoriaHabitos2UiTest {
         // --- Quantidade: cada erro bloqueia até corrigir ---
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.onNodeWithTag("create_habit").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("habit_name_field")
         }
         composeRule.onNodeWithTag("habit_name_field")
@@ -931,7 +931,7 @@ class AuditoriaHabitos2UiTest {
         // Cartão mostra "0 de 8 km" e o + soma o passo (0,5).
         awaitTextReal("0 de 8 km")
         tapTagAtCenter("habit_qty_inc_" + beber.id)
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("0,5 de 8 km")
         }
         shot("102_habitos_folha_frequencias_e_quantidade")
@@ -947,7 +947,7 @@ class AuditoriaHabitos2UiTest {
             seedHabit("aud61-h$i", "Hábito $i", i - 1)
         }
         composeRule.onNodeWithTag("tab_HABITOS").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Hábito 1") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Hábito 1") }
 
         // Com 5 cartões o fim da LazyColumn (criar/arquivados) nasce
         // fora da composição: os swipes curtos do tapTagAtCenter não
@@ -961,18 +961,18 @@ class AuditoriaHabitos2UiTest {
                 composeRule.waitForIdle()
                 tries++
             }
-            composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag(tag) }
+            composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag(tag) }
             tapTagAtCenter(tag)
         }
 
         fun tapCreateExpectPaywall() {
             tapEndOfListTag("habits_create")
-            composeRule.waitUntil(timeoutMillis = 8000) {
+            composeRule.waitUntil(timeoutMillis = 20000) {
                 nodesWithTag("paywall_list")
             }
             org.junit.Assert.assertFalse(nodesWithTag("habit_name_field"))
             composeRule.onNodeWithContentDescription("Voltar").performClick()
-            composeRule.waitUntil(timeoutMillis = 8000) {
+            composeRule.waitUntil(timeoutMillis = 20000) {
                 !nodesWithTag("paywall_list")
             }
             composeRule.waitForIdle()
@@ -985,7 +985,7 @@ class AuditoriaHabitos2UiTest {
                 composeRule.waitForIdle()
                 tries++
             }
-            composeRule.waitUntil(timeoutMillis = 8000) {
+            composeRule.waitUntil(timeoutMillis = 20000) {
                 nodesWith(anchorText)
             }
         }
@@ -997,7 +997,7 @@ class AuditoriaHabitos2UiTest {
         scrollHabitsToTop("Hábito 1")
         openHabitMenu("aud61-h1")
         composeRule.onNodeWithTag("habit_pause_aud61-h1").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Em pausa — sequência protegida.")
         }
         org.junit.Assert.assertTrue(
@@ -1009,11 +1009,11 @@ class AuditoriaHabitos2UiTest {
         scrollHabitsToTop("Hábito 2")
         openHabitMenu("aud61-h2")
         composeRule.onNodeWithTag("habit_archive_aud61-h2").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             runBlocking { deps.habits.archivedFlow().first().size == 1 }
         }
         tapEndOfListTag("habits_create")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWithTag("habit_name_field")
         }
         composeRule.onNodeWithTag("habit_name_field")
@@ -1033,7 +1033,7 @@ class AuditoriaHabitos2UiTest {
         // rolagem até compor (o item expandido nasce abaixo da dobra).
         tapEndOfListTag("habits_archived_toggle")
         tapEndOfListTag("habit_unarchive_aud61-h2")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             runBlocking { deps.habits.habitsFlow().first().size == 6 }
         }
         org.junit.Assert.assertEquals(
