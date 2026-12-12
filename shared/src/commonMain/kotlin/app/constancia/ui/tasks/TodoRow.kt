@@ -125,6 +125,10 @@ fun TodoRow(
     // Lote 1: linhas de histórico (somente leitura) não mostram ações.
     actionsEnabled: Boolean = true,
     modifier: Modifier = Modifier,
+    // Item 8 (2026-12-12): lista personalizada da tarefa — o selo da
+    // linha mostra o nome/cor dela no lugar do projeto fixo.
+    listName: String? = null,
+    listColorHex: Long? = null,
 ) {
     var newSubText by remember { mutableStateOf("") }
     // Organizado (2026-12-11): qual linha do detalhe está expandida
@@ -285,17 +289,30 @@ fun TodoRow(
                             },
                         )
                     }
-                    // Projeto: ponto colorido + nome.
+                    // Lista personalizada (item 8, 2026-12-12) ou
+                    // projeto fixo: ponto colorido + nome. O selo
+                    // trunca com reticências (MetaChip maxLines=1) —
+                    // quem nunca quebra é o título.
                     MetaChip(
-                        text = task.project.label,
+                        text = listName ?: task.project.label,
                         background = extra.pageChip,
                         contentColor = extra.ink2,
                         borderColor = extra.lineSoft,
+                        tag = if (listName != null) {
+                            "task_list_chip"
+                        } else {
+                            null
+                        },
                         icon = {
                             Box(
                                 modifier = Modifier.size(7.dp)
                                     .clip(CircleShape)
-                                    .background(Color(task.project.colorHex)),
+                                    .background(
+                                        Color(
+                                            listColorHex
+                                                ?: task.project.colorHex,
+                                        ),
+                                    ),
                             )
                         },
                     )
@@ -686,9 +703,11 @@ fun TodoRow(
                                 },
                                 onChange = onSetReminders,
                                 absoluteDate = task.dueDate?.toLocalDate(),
-                                // Sem data, relativo nunca dispara:
-                                // chips inertes com aviso.
-                                relativeEnabled = task.dueDate != null,
+                                // Sem data nem horário, relativo nunca
+                                // dispara: chips inertes com aviso. Com
+                                // horário, ancora nele hoje (2026-12-12).
+                                relativeEnabled = task.dueDate != null ||
+                                    task.dueTime != null,
                             )
                         }
                         DetailDivider()
@@ -897,9 +916,11 @@ private fun MetaChip(
     contentColor: Color,
     borderColor: Color,
     icon: @Composable (() -> Unit)? = null,
+    tag: String? = null,
 ) {
     Row(
         modifier = Modifier
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .clip(RoundedCornerShape(99.dp))
             .background(background)
             .border(1.dp, borderColor, RoundedCornerShape(99.dp))
@@ -941,6 +962,10 @@ fun TodoRowWithActions(
     // R2.2 (Fase B): chamado ao concluir, com o pacote de reversão —
     // a tela usa para oferecer o "Desfazer" (snackbar/botão).
     onCompleted: (app.constancia.model.CompletionReversal?) -> Unit = {},
+    // Excluir com desfazer (2026-12-12): snapshot p/ o snackbar.
+    onDeleted: (app.constancia.model.TaskDeletion?) -> Unit = {},
+    listName: String? = null,
+    listColorHex: Long? = null,
 ) {
     var showEditSheet by remember { mutableStateOf(false) }
     TodoRow(
@@ -970,13 +995,23 @@ fun TodoRowWithActions(
             scope.launch { deps.tasks.setPriority(task.id, priority) }
         },
         onDelete = {
-            scope.launch { deps.tasks.delete(task.id) }
+            scope.launch {
+                onDeleted(deps.tasks.deleteWithUndo(task.id))
+            }
         },
         onReschedule = { ymd ->
             scope.launch { deps.tasks.setDueDate(task.id, ymd) }
         },
         onSetReminders = { specs ->
-            scope.launch { deps.tasks.setTaskReminders(task.id, specs) }
+            // Relativo sem data ancora no horário de hoje; sem data
+            // nem horário não nasce (chips inertes no editor).
+            val (resolved, _) = app.constancia.domain.resolveReminderSpecs(
+                specs = specs,
+                dueDate = task.dueDate,
+                dueTime = task.dueTime,
+                today = today,
+            )
+            scope.launch { deps.tasks.setTaskReminders(task.id, resolved) }
         },
         onEdit = { showEditSheet = true },
         onAddSubtask = { title ->
@@ -992,6 +1027,8 @@ fun TodoRowWithActions(
             }
         },
         modifier = modifier,
+        listName = listName,
+        listColorHex = listColorHex,
     )
     if (showEditSheet) {
         NewTaskSheet(
