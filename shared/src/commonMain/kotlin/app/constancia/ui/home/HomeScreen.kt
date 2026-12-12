@@ -1976,7 +1976,18 @@ private fun TaskSessionRow(
                             }
                         }
                         MiniAct(text = "Excluir", danger = true) {
-                            scope.launch { deps.tasks.delete(task.id) }
+                            // Excluir com desfazer (2026-12-12).
+                            scope.launch {
+                                val deletion =
+                                    deps.tasks.deleteWithUndo(task.id)
+                                if (deletion != null &&
+                                    deps.showUndoSnackbar(
+                                        "Tarefa excluída",
+                                    )
+                                ) {
+                                    deps.tasks.undoDelete(deletion)
+                                }
+                            }
                         }
                     }
                 }
