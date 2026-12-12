@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.NightsStay
@@ -154,6 +156,9 @@ internal fun ListPickerSheet(
     onDismiss: () -> Unit,
     onSelect: (String?) -> Unit,
     onNewList: () -> Unit,
+    // Item 7 (2026-12-12): renomear/excluir lista personalizada.
+    onRenameList: (TaskList) -> Unit = {},
+    onDeleteList: (TaskList) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val extra = MaterialTheme.constanciaExtra
@@ -224,6 +229,10 @@ internal fun ListPickerSheet(
                     selected = activeListKey == key,
                     tag = "list_sheet_l_${list.id}",
                     onClick = { onSelect(key) },
+                    onRename = { onRenameList(list) },
+                    onDelete = { onDeleteList(list) },
+                    renameTag = "list_rename_${list.id}",
+                    deleteTag = "list_delete_${list.id}",
                 )
             }
             ListSheetRow(
@@ -244,6 +253,10 @@ internal fun ListSheetRow(
     selected: Boolean,
     tag: String,
     onClick: () -> Unit,
+    onRename: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
+    renameTag: String? = null,
+    deleteTag: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val extra = MaterialTheme.constanciaExtra
@@ -282,7 +295,98 @@ internal fun ListSheetRow(
                 modifier = Modifier.size(18.dp),
             )
         }
+        if (onRename != null) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .then(
+                        if (renameTag != null) {
+                            Modifier.testTag(renameTag)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clickable(onClick = onRename),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Filled.Edit,
+                    contentDescription = "Renomear lista $label",
+                    tint = extra.ink2,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        }
+        if (onDelete != null) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .then(
+                        if (deleteTag != null) {
+                            Modifier.testTag(deleteTag)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clickable(onClick = onDelete),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = "Excluir lista $label",
+                    tint = scheme.error,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        }
     }
+}
+
+/** Item 7 (2026-12-12): renomear lista, com erro de validação visível. */
+@Composable
+internal fun RenameTaskListDialog(
+    name: String,
+    error: String?,
+    onNameChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Renomear lista") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = onNameChange,
+                    placeholder = { Text("Ex.: Faculdade") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                        .testTag("list_rename_field"),
+                )
+                if (error != null) {
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag("list_rename_error"),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank(),
+                onClick = onConfirm,
+                modifier = Modifier.testTag("list_rename_confirm"),
+            ) { Text("Salvar") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        },
+    )
 }
 
 @Composable
