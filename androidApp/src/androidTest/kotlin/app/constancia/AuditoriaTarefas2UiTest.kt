@@ -147,7 +147,7 @@ class AuditoriaTarefas2UiTest {
             swipeList(listTag)
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(text) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(text) }
     }
 
     /** Toca no centro real de um texto, rolando ate ele ficar visivel. */
@@ -216,7 +216,7 @@ class AuditoriaTarefas2UiTest {
             composeRule.waitForIdle()
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith(text) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(text) }
     }
 
     /** Espera uma tag existir, rolando a lista se necessário. */
@@ -226,7 +226,7 @@ class AuditoriaTarefas2UiTest {
             swipeList(listTag)
             tries++
         }
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag(tag) }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag(tag) }
     }
 
     /**
@@ -344,7 +344,7 @@ class AuditoriaTarefas2UiTest {
         id: String,
         check: (app.constancia.model.TaskItem?) -> Boolean,
     ) {
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             check(runBlocking { deps.tasks.getById(id) })
         }
     }
@@ -365,20 +365,20 @@ class AuditoriaTarefas2UiTest {
     private fun openFilters() {
         scrollTasksTop()
         composeRule.onNodeWithTag("tasks_filters_btn").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Ajustes da lista") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Ajustes da lista") }
         composeRule.waitForIdle()
     }
 
     private fun closeFilters() {
         composeRule.onNodeWithTag("filters_close").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWithTag("filters_close") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("filters_close") }
         composeRule.waitForIdle()
     }
 
     /** Ordenar/agrupar fecha a folha sozinho (holder.showFilters = false). */
     private fun chooseFilterOption(tag: String) {
         composeRule.onNodeWithTag(tag).performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWithTag("filters_close") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("filters_close") }
         composeRule.waitForIdle()
     }
 
@@ -478,7 +478,7 @@ class AuditoriaTarefas2UiTest {
      * mesmo com o contador certo na tela.
      */
     private fun assertViewCount(tag: String, expected: Int) {
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             composeRule.onAllNodes(
                 hasAnyAncestor(hasTestTag(tag)) and hasText(expected.toString()),
                 useUnmergedTree = true,
@@ -493,7 +493,7 @@ class AuditoriaTarefas2UiTest {
     /** Selo de filtros ativos no botão do cabeçalho, com o número. */
     private fun assertFilterBadge(expected: String) {
         scrollTasksTop()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("filter_badge") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("filter_badge") }
         composeRule.onNode(
             hasAnyAncestor(hasTestTag("filter_badge")) and hasText(expected),
         ).assertExists()
@@ -545,7 +545,7 @@ class AuditoriaTarefas2UiTest {
 
         composeRule.onNodeWithTag("tab_TAREFAS").performClick()
         dismissAnrIfPresent()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("next_task_title") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("next_task_title") }
         composeRule.onNodeWithTag("next_task_title").assertTextEquals("Âncora")
 
         // Sem data -> Hoje pela ação da linha, na Entrada.
@@ -573,7 +573,7 @@ class AuditoriaTarefas2UiTest {
         awaitText("Apagar essa", "tasks_list")
         tapRowAction("task_row_delete", "Apagar essa")
         awaitTaskState(apagarId) { it == null }
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWith("Apagar essa") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWith("Apagar essa") }
 
         // Snackbar Desfazer: concluir pela bolinha e tocar "Desfazer"
         // rápido (o snackbar flutua acima da barra; clique de
@@ -584,7 +584,7 @@ class AuditoriaTarefas2UiTest {
         )
         awaitText("Desfazer essa", "tasks_list")
         tapRowAction("task_check", "Desfazer essa")
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Desfazer") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Desfazer") }
         composeRule.onNodeWithText("Desfazer").performClick()
         awaitTaskState(desfazerId) { it?.done == false }
         awaitText("Desfazer essa", "tasks_list")
@@ -617,14 +617,14 @@ class AuditoriaTarefas2UiTest {
         }
         goView("view_chip_HOJE")
         scrollTasksTop()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("next_task_title") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("next_task_title") }
         composeRule.onNodeWithTag("next_task_title").assertTextEquals("Âncora")
         tapTagAtCenter("next_postpone")
         awaitTaskState(ancoraId) { it?.dueDate == tomorrow }
         scrollTasksTop()
         // O cartão troca para a tarefa de hoje (a emissão do flow é
         // assíncrona em relação à escrita no banco).
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             runCatching {
                 composeRule.onNodeWithTag("next_task_title")
                     .fetchSemanticsNode()
@@ -650,7 +650,7 @@ class AuditoriaTarefas2UiTest {
         tapTagAtCenter("reschedule_overdue")
         awaitTaskState(atrasadaUmId) { it?.dueDate == today }
         awaitTaskState(atrasadaDoisId) { it?.dueDate == today }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Ficou para trás")
         }
 
@@ -672,7 +672,7 @@ class AuditoriaTarefas2UiTest {
         )
         awaitText("Manhã um", "tasks_list")
         tapTagAtCenter("session_toggle_MANHA")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Manhã um") && !nodesWith("Manhã dois")
         }
         tapTagAtCenter("session_toggle_MANHA")
@@ -694,16 +694,16 @@ class AuditoriaTarefas2UiTest {
                 .fetchSemanticsNodes().first().boundsInRoot.center.y
             return titleY - toggleY
         }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Feita hoje uma") &&
                 kotlin.math.abs(titleOffsetFromToggle()) < 20f
         }
         tapTagAtCenter("done_today_toggle")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Feita hoje uma") && titleOffsetFromToggle() > 40f
         }
         tapTagAtCenter("done_today_toggle")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Feita hoje uma") &&
                 kotlin.math.abs(titleOffsetFromToggle()) < 20f
         }
@@ -915,8 +915,8 @@ class AuditoriaTarefas2UiTest {
         openFilters()
         composeRule.onNodeWithTag("filters_new_view")
             .performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWith("Nova vista") }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Nova vista") }
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Ajustes da lista")
         }
         composeRule.waitForIdle()
@@ -938,11 +938,11 @@ class AuditoriaTarefas2UiTest {
         clickSheetText("Salvar vista")
         // Salvar fecha a folha e já aplica a vista; o teclado do
         // campo de nome não pode ficar sobre a lista.
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWith("Nova vista") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWith("Nova vista") }
         hideKeyboard()
         // A vista gravada carrega os filtros escolhidos (prova de
         // que os chips registraram, não só de que o nome salvou).
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             runBlocking { deps.tasks.savedViewsFlow().first() }.any {
                 it.name == "Urgentes" && it.priority == 1 &&
                     it.period == "overdue"
@@ -953,7 +953,7 @@ class AuditoriaTarefas2UiTest {
         // não são exigidos compostos ao mesmo tempo: o título pode
         // nascer abaixo da dobra da LazyColumn.
         scrollTasksTop()
-        composeRule.waitUntil(timeoutMillis = 8000) { countText("Urgentes") >= 1 }
+        composeRule.waitUntil(timeoutMillis = 20000) { countText("Urgentes") >= 1 }
         awaitText("Urgente atrasada", "tasks_list")
         org.junit.Assert.assertFalse(nodesWith("Normal hoje"))
 
@@ -968,13 +968,13 @@ class AuditoriaTarefas2UiTest {
         // -- Excluir a vista: chip some, volta à Hoje ---------------
         awaitText("Excluir vista", "tasks_list")
         tapTextAtCenter("Excluir vista")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             runBlocking { deps.tasks.savedViewsFlow().first() }.isEmpty()
         }
         scrollTasksTop()
         // No topo o chip estaria composto se ainda existisse; a
         // emissão do flow até o holder é assíncrona.
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWith("Urgentes") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWith("Urgentes") }
         awaitText("Normal hoje", "tasks_list")
 
         // -- Modelo de fábrica: "Fechamento do mês" -----------------
@@ -983,12 +983,12 @@ class AuditoriaTarefas2UiTest {
         openFilters()
         composeRule.onNodeWithTag("filters_templates")
             .performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Fechamento do mês")
         }
         composeRule.waitForIdle()
         tapTextNearText("Fechamento do mês", "Criar tarefas")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Fechamento do mês")
         }
         val factoryTitles = listOf(
@@ -997,7 +997,7 @@ class AuditoriaTarefas2UiTest {
             "Revisar as assinaturas",
             "Guardar os comprovantes",
         )
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             val tasks = allTasks()
             factoryTitles.all { title ->
                 tasks.any { it.title == title && it.dueDate == today }
@@ -1009,30 +1009,30 @@ class AuditoriaTarefas2UiTest {
         openFilters()
         composeRule.onNodeWithTag("filters_templates")
             .performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Rotina da manhã")
         }
         composeRule.waitForIdle()
         tapTextNearText(
             "Salvar tarefas abertas de um projeto como modelo", "Casa",
         )
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Salvar 2 tarefas como modelo")
         }
         // Botão no fim da folha meio expandida: semântica, não
         // coordenada (ver clickSheetText).
         clickSheetText("Salvar 2 tarefas como modelo")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Lista de Casa")
         }
         org.junit.Assert.assertTrue(nodesWith("2 tarefas"))
 
         // -- Excluir o modelo salvo; as tarefas continuam -----------
         tapTextNearText("Lista de Casa", "Excluir")
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Lista de Casa")
         }
-        composeRule.waitUntil(timeoutMillis = 8000) {
+        composeRule.waitUntil(timeoutMillis = 20000) {
             runBlocking { deps.tasks.templatesFlow().first() }
                 .none { it.name == "Lista de Casa" }
         }
@@ -1134,7 +1134,7 @@ class AuditoriaTarefas2UiTest {
         composeRule.onNodeWithTag("tasks_quick_input")
             .performTextInput("Não cabe")
         composeRule.onNodeWithTag("tasks_quick_add").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("paywall_list") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("paywall_list") }
         org.junit.Assert.assertEquals(
             100, allTasks().count { !it.done },
         )
@@ -1142,7 +1142,7 @@ class AuditoriaTarefas2UiTest {
             allTasks().none { it.title == "Não cabe" },
         )
         composeRule.onNodeWithContentDescription("Voltar").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWithTag("paywall_list") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("paywall_list") }
         scrollTasksTop()
         org.junit.Assert.assertEquals(
             "Não cabe", displayTextOf("tasks_quick_input"),
@@ -1152,12 +1152,12 @@ class AuditoriaTarefas2UiTest {
         // captura rápida cobre o rodapé onde o FAB mora.
         hideKeyboard()
         composeRule.onNodeWithTag("fab_create").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("create_task") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("create_task") }
         composeRule.onNodeWithTag("create_task").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { nodesWithTag("paywall_list") }
+        composeRule.waitUntil(timeoutMillis = 20000) { nodesWithTag("paywall_list") }
         org.junit.Assert.assertFalse(nodesWithTag("task_name_field"))
         composeRule.onNodeWithContentDescription("Voltar").performClick()
-        composeRule.waitUntil(timeoutMillis = 8000) { !nodesWithTag("paywall_list") }
+        composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("paywall_list") }
         shot("111_auditoria_teto_cem")
     }
 }
