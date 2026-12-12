@@ -240,6 +240,18 @@ class AuditoriaHabitos1UiTest {
         composeRule.waitForIdle()
     }
 
+    /** Fecha o snackbar (X) e espera ele sair da árvore. */
+    private fun dismissSnackbar() {
+        runCatching {
+            composeRule.onNode(
+                hasClickAction() and
+                    hasAnyDescendant(hasContentDescription("Dismiss")),
+                useUnmergedTree = true,
+            ).performSemanticsAction(SemanticsActions.OnClick)
+        }
+        composeRule.waitForIdle()
+    }
+
     /** Clique de semântica num nó por tag (menu suspenso, folha). */
     private fun clickTagSemantics(tag: String) {
         composeRule.onNodeWithTag(tag)
@@ -537,45 +549,45 @@ class AuditoriaHabitos1UiTest {
         org.junit.Assert.assertFalse(nodesWith("Arquivados", substring = true))
         scrollHabitsToTop()
 
-        // Excluir pelo menu, cancelando no diálogo: cartão fica.
+        // Excluir pelo menu (2026-12-12): imediato + Desfazer, sem
+        // diálogo. Desfazer traz o cartão e o hábito de volta.
         tapTagAtCenter("habit_menu_aud56-nadar")
         waitTag("habit_delete_aud56-nadar")
         clickTagSemantics("habit_delete_aud56-nadar")
-        waitText("Excluir hábito?")
-        clickBoxWithText("Cancelar")
+        waitText("Hábito excluído")
         composeRule.waitUntil(timeoutMillis = 20000) {
-            !nodesWith("Excluir hábito?")
+            runBlocking { deps.habits.getById("aud56-nadar") == null }
         }
-        org.junit.Assert.assertTrue(nodesWith("Nadar"))
-        org.junit.Assert.assertTrue(
-            runBlocking { deps.habits.getById("aud56-nadar") != null },
-        )
+        clickBoxWithText("Desfazer")
+        composeRule.waitUntil(timeoutMillis = 20000) {
+            runBlocking { deps.habits.getById("aud56-nadar") != null }
+        }
+        scrollHabitsToTop()
+        waitText("Nadar")
 
-        // Repetir confirmando: cartão some e o hábito é apagado.
+        // Repetir sem desfazer: cartão some e o hábito é apagado.
         tapTagAtCenter("habit_menu_aud56-nadar")
         waitTag("habit_delete_aud56-nadar")
         clickTagSemantics("habit_delete_aud56-nadar")
-        waitText("Excluir hábito?")
-        clickBoxWithText("Excluir")
+        waitText("Hábito excluído")
         composeRule.waitUntil(timeoutMillis = 20000) { !nodesWith("Nadar") }
         org.junit.Assert.assertTrue(
             runBlocking { deps.habits.getById("aud56-nadar") == null },
         )
+        dismissSnackbar()
         scrollHabitsToTop()
         waitText("Correr")
         org.junit.Assert.assertTrue(nodesWith("1 hábito ativo"))
 
         // Excluir um arquivado: arquiva Correr (a seção já ficou
-        // expandida da vez anterior — o estado recolhido/expandido
-        // é lembrado enquanto a aba vive), exclui pela linha da
-        // seção e confirma no diálogo.
+        // expandida da vez anterior), exclui pela linha da seção —
+        // imediato + Desfazer, sem diálogo (2026-12-12).
         tapTagAtCenter("habit_menu_aud56-correr")
         waitTag("habit_archive_aud56-correr")
         clickTagSemantics("habit_archive_aud56-correr")
         awaitTextReal("Arquivados (1)")
         tapTagAtCenter("habit_delete_archived_aud56-correr")
-        waitText("Excluir hábito?")
-        clickBoxWithText("Excluir")
+        waitText("Hábito excluído")
         composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWith("Arquivados", substring = true)
         }
