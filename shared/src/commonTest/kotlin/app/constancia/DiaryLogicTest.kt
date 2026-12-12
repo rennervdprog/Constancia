@@ -127,14 +127,45 @@ class DiaryLogicTest {
     fun weekFractionsMarkDonePendingAndFuture() {
         val h = habit()
         // Semana de 19 (seg) a 25 (dom) de outubro; hoje = quarta 21.
+        // B8: a pílula usa a mesma conta do anel (hábito + tarefa +
+        // diário) — segunda só fecha com os três feitos.
         val checkins = listOf(checkin("h1", "2026-10-19"), checkin("h1", "2026-10-20"))
-        val fractions = weekFractions(listOf(h), checkins, today)
+        val tasks = listOf(
+            TaskItem(
+                id = "t1", title = "Feita segunda", dueTime = null,
+                done = true, date = "2026-10-19", dueDate = "2026-10-19",
+                completedAt = "2026-10-19T12:00:00Z",
+            ),
+        )
+        val fractions = weekFractions(
+            listOf(h), checkins, today,
+            tasks = tasks,
+            diaryDates = setOf("2026-10-19"),
+        )
         assertEquals(7, fractions.size)
-        assertEquals(1.0, fractions[0]) // segunda feita
-        assertEquals(1.0, fractions[1]) // terça feita
+        assertEquals(1.0, fractions[0]) // segunda: hábito+tarefa+diário
+        assertEquals(0.5, fractions[1]) // terça: só o hábito (diário falta)
         assertEquals(0.0, fractions[2]) // hoje pendente
         assertEquals(-1.0, fractions[3]) // futuro
         assertEquals(-1.0, fractions[6])
+    }
+
+    @Test
+    fun weekFractionsCountShowInTodayAndIgnorePaused() {
+        // "Sempre no Hoje" entra na conta mesmo fora do dia devido
+        // (igual ao anel); pausado nunca entra (B8/B9).
+        val always = habit(id = "h2").copy(
+            frequencyType = FrequencyType.DAYS_OF_WEEK,
+            daysOfWeek = listOf(2), // só segunda (1=dom..7=sáb)
+            showInToday = true,
+        )
+        val paused = habit(id = "h3").copy(paused = true)
+        val fractions = weekFractions(
+            listOf(always, paused), emptyList(), today,
+            diaryDates = setOf("2026-10-21"),
+        )
+        // Quarta: hábito visível pendente + diário feito = 1 de 2.
+        assertEquals(0.5, fractions[2])
     }
 
     @Test
