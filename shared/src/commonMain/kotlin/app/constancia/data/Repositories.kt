@@ -11,6 +11,9 @@ import app.constancia.model.HabitRecord
 import app.constancia.model.HabitReminder
 import app.constancia.model.HabitStatus
 import app.constancia.model.GoalPause
+import app.constancia.model.HabitDeletion
+import app.constancia.model.TaskDeletion
+import app.constancia.model.TaskListDeletion
 import app.constancia.model.NewTask
 import app.constancia.model.PauseInterval
 import app.constancia.model.ReminderSpec
@@ -43,6 +46,14 @@ interface HabitRepository {
     /** Tira o hábito do arquivo (volta para a lista ativa). */
     suspend fun unarchive(id: String)
     suspend fun delete(id: String)
+    /**
+     * Excluir com desfazer (2026-12-12): apaga já e devolve o snapshot
+     * completo (check-ins, ciclos, diário, pausas, lembretes, vínculos)
+     * p/ [undoDelete] restaurar exatamente. Null se não existia.
+     */
+    suspend fun deleteWithUndo(id: String): HabitDeletion?
+    /** Restaura o snapshot de [deleteWithUndo] e repõe os alarmes. */
+    suspend fun undoDelete(deletion: HabitDeletion)
     /** Intervalos de pausa de um hábito (para congelar o streak). */
     suspend fun pauseIntervals(habitId: String): List<PauseInterval>
     /** Todos os intervalos de pausa, agrupados por hábito. */
@@ -162,6 +173,14 @@ interface TaskRepository {
     suspend fun addSubtask(taskId: String, title: String)
     suspend fun setSubtaskDone(subtaskId: String, done: Boolean)
     suspend fun delete(id: String)
+    /**
+     * Excluir com desfazer (2026-12-12): apaga já e devolve o snapshot
+     * completo (subtarefas e lembretes inclusos) p/ [undoDelete]
+     * restaurar exatamente. Null se não existia.
+     */
+    suspend fun deleteWithUndo(id: String): TaskDeletion?
+    /** Restaura o snapshot de [deleteWithUndo] e reagenda lembretes. */
+    suspend fun undoDelete(deletion: TaskDeletion)
 
     // -- Tarefas: recursos das Faixas 1 e 2 --
     /** Item 1: move TODAS as pendentes vencidas (dueDate < hoje) para o
@@ -187,6 +206,15 @@ interface TaskRepository {
     suspend fun addTaskList(name: String): String
     /** Apaga a lista; as tarefas dela voltam ao projeto fixo (list_id null). */
     suspend fun deleteTaskList(id: String)
+    /** Renomeia a lista personalizada (validação de nome é da tela). */
+    suspend fun renameTaskList(id: String, name: String)
+    /**
+     * Excluir lista com desfazer (2026-12-12): as tarefas voltam p/
+     * Entrada já; o snapshot guarda quais eram p/ o desfazer religar.
+     */
+    suspend fun deleteTaskListWithUndo(id: String): TaskListDeletion?
+    /** Restaura a lista e religa as tarefas do snapshot. */
+    suspend fun undoDeleteTaskList(deletion: TaskListDeletion)
     /** Atribui a tarefa a uma lista (null = volta ao projeto fixo). */
     suspend fun setTaskList(taskId: String, listId: String?)
 
