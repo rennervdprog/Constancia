@@ -236,17 +236,23 @@ fun weekMissedDays(
 
 enum class HeatCell { FUTURE, OFF, DONE, PARTIAL, SKIPPED, MISSED }
 
-/** Domingo (início da semana na grade do mapa de calor) da semana de [date]. */
+/**
+ * Segunda-feira (início da semana na grade do mapa de calor) da semana
+ * de [date]. Recomendação aprovada 2026-12-12: a grade, as bolinhas do
+ * cartão e o "X de Y" da meta semanal usam a MESMA janela seg–dom
+ * (padrão do calendário) — antes a grade era dom–sáb e no domingo as
+ * bolinhas discordavam do X de Y lado a lado.
+ */
 fun heatGridStart(today: LocalDate, weeks: Int = 18): LocalDate {
-    // isoDayNumber: 1=seg..7=dom. Domingo da semana atual = hoje - (iso % 7).
-    val daysSinceSunday = today.isoDayNumberCompat() % 7
-    return today.minus(DatePeriod(days = daysSinceSunday + (weeks - 1) * 7))
+    // isoDayNumber: 1=seg..7=dom. Segunda da semana atual = hoje - (iso - 1).
+    val daysSinceMonday = today.isoDayNumberCompat() - 1
+    return today.minus(DatePeriod(days = daysSinceMonday + (weeks - 1) * 7))
 }
 
 /**
- * Grade do mapa de calor: [weeks] colunas (semanas, começando no domingo),
- * 7 linhas (dom..sáb). Estado de cada dia: futuro, não devido (off),
- * feito, parcial (progresso sem bater a meta), pulado
+ * Grade do mapa de calor: [weeks] colunas (semanas, começando na
+ * segunda), 7 linhas (seg..dom). Estado de cada dia: futuro, não
+ * devido (off), feito, parcial (progresso sem bater a meta), pulado
  * (item 4) ou devido-não-feito.
  */
 fun heatGrid(
@@ -282,7 +288,15 @@ fun heatGrid(
     }
 }
 
-/** Taxa de conclusão dos últimos 30 dias (0..1) sobre todos os hábitos. */
+/**
+ * Taxa de conclusão dos últimos 30 dias (0..1) sobre todos os hábitos.
+ * O denominador são os dias DEVIDOS de cada hábito (recomendação
+ * aprovada 2026-12-12): diário/dias-fixos contam os dias devidos via
+ * [isDueOn] (folga e criação respeitadas); WEEKLY_X conta a META
+ * semanal por semana seg–dom (limitada aos dias da semana dentro da
+ * janela) — antes ele era devido todo dia e um 3×/semana perfeito
+ * travava em ~43%.
+ */
 fun completionRateLast30(
     habits: List<Habit>,
     checkins: List<Checkin>,
@@ -290,28 +304,58 @@ fun completionRateLast30(
 ): Double {
     val from = today.minus(DatePeriod(days = 29))
     val checkinsByHabit = checkins.groupBy { it.habitId }
-    val doneByHabit = habits.associate { h ->
-        h.id to doneDatesFor(h, donePairs(checkinsByHabit[h.id].orEmpty()))
-    }
-    val activeFromByHabit = habits.associate { h ->
-        h.id to habitActiveFrom(h.createdAt)
-    }
     var due = 0
     var done = 0
-    var day = from
-    while (day <= today) {
-        val ymd = day.toYmd()
-        habits.forEach { h ->
-            if (doneByHabit[h.id].orEmpty().contains(ymd)) {
-                // M2: dia FEITO conta sempre (devido + feito) — o
-                // flag de pausa atual não apaga o passado da taxa.
-                due++
-                done++
-            } else if (isDueOn(h, day, activeFromByHabit[h.id])) {
-                due++
+    habits.forEach { h ->
+        val doneDates = doneDatesFor(
+            h, donePairs(checkinsByHabit[h.id].orEmpty()),
+        )
+        val activeFrom = habitActiveFrom(h.createdAt)
+        if (h.frequencyType == FrequencyType.WEEKLY_X && !h.paused &&
+            h.weeklyTarget > 0
+        ) {
+            // Por semana seg–dom: devido = meta limitada aos dias da
+            // semana dentro da janela (e a partir da criação); feito =
+            // check-ins da semana, no teto do devido (extra não passa
+            // de 100%).
+            var weekStart = weekStartOf(from)
+            while (weekStart <= today) {
+                val weekEnd = weekStart.plus(DatePeriod(days = 6))
+                var eligible = 0
+                var day = maxOf(weekStart, from)
+                val lastDay = minOf(weekEnd, today)
+                while (day <= lastDay) {
+                    if (activeFrom == null || day >= activeFrom) eligible++
+                    day = day.plus(DatePeriod(days = 1))
+                }
+                val weekDue = minOf(h.weeklyTarget, eligible)
+                if (weekDue > 0) {
+                    val weekDone = doneDates.count { ymd ->
+                        val d = ymd.toLocalDate()
+                        d >= weekStart && d <= weekEnd && d >= from &&
+                            d <= today &&
+                            (activeFrom == null || d >= activeFrom)
+                    }
+                    due += weekDue
+                    done += minOf(weekDone, weekDue)
+                }
+                weekStart = weekStart.plus(DatePeriod(days = 7))
+            }
+        } else {
+            var day = from
+            while (day <= today) {
+                val ymd = day.toYmd()
+                if (doneDates.contains(ymd)) {
+                    // M2: dia FEITO conta sempre (devido + feito) — o
+                    // flag de pausa atual não apaga o passado da taxa.
+                    due++
+                    done++
+                } else if (isDueOn(h, day, activeFrom)) {
+                    due++
+                }
+                day = day.plus(DatePeriod(days = 1))
             }
         }
-        day = day.plus(DatePeriod(days = 1))
     }
     return if (due == 0) 0.0 else done.toDouble() / due
 }
