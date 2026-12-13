@@ -380,7 +380,6 @@ class AuditoriaHabitos2UiTest {
      */
     private fun tapSaveExpectBlocked() {
         hideKeyboard()
-        composeRule.onNodeWithTag("habit_save").performScrollTo()
         composeRule.waitForIdle()
         val b = composeRule.onNodeWithTag("habit_save")
             .fetchSemanticsNode().boundsInRoot
@@ -392,7 +391,7 @@ class AuditoriaHabitos2UiTest {
     /** Salva a folha pelo clique semântico e espera ela fechar. */
     private fun saveSheet() {
         hideKeyboard()
-        composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("habit_save").performClick()
         composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("habit_name_field")
         }
@@ -416,7 +415,12 @@ class AuditoriaHabitos2UiTest {
      * WEEKLY_X) existem na árvore mesmo fora da dobra; quem rola até
      * a letra alvo é o performScrollTo antes do clique.
      */
-    private fun tapDayLetter(rowIndex: Int, indexInRow: Int, expectedRows: Int) {
+    private fun tapDayLetter(
+        rowIndex: Int,
+        indexInRow: Int,
+        expectedRows: Int,
+        restRow: Boolean = false,
+    ) {
         val letters = listOf("D", "S", "T", "Q")
         fun letterNodes() = letters.flatMap { letter ->
             composeRule.onAllNodesWithText(letter).fetchSemanticsNodes()
@@ -446,9 +450,10 @@ class AuditoriaHabitos2UiTest {
         org.junit.Assert.assertEquals(expectedRows, rows.size)
         rows.forEach { row -> row.sortBy { centerX(it) } }
         org.junit.Assert.assertEquals(7, rows[rowIndex].size)
-        // Identidade das fileiras pelo título da seção: a frequência
-        // fica acima de "Dias de descanso" e o descanso, abaixo dele
-        // (com uma fileira só, ela é a do descanso).
+        // Identidade das fileiras pelo título da linha: a frequência
+        // fica acima de "Dias de descanso" e o descanso, abaixo dele.
+        // Linhas: frequência e descanso não expandem ao mesmo tempo,
+        // então a fileira única é identificada por [restRow].
         val restTitleY = centerY(
             composeRule.onNodeWithText("Dias de descanso")
                 .fetchSemanticsNode(),
@@ -456,8 +461,10 @@ class AuditoriaHabitos2UiTest {
         if (expectedRows == 2) {
             org.junit.Assert.assertTrue(centerY(rows[0].first()) < restTitleY)
             org.junit.Assert.assertTrue(centerY(rows[1].first()) > restTitleY)
-        } else {
+        } else if (restRow) {
             org.junit.Assert.assertTrue(centerY(rows[0].first()) > restTitleY)
+        } else {
+            org.junit.Assert.assertTrue(centerY(rows[0].first()) < restTitleY)
         }
         val targetId = rows[rowIndex][indexInRow].id
         val interaction = letters.flatMap { letter ->
@@ -696,6 +703,11 @@ class AuditoriaHabitos2UiTest {
             nodesWithTag("habit_name_field")
         }
         composeRule.onNodeWithTag("habit_name_field").performTextInput("Ler")
+        composeRule.onNodeWithTag("habit_form_mais_detalhes")
+            .performScrollTo().performClick()
+        composeRule.onNodeWithTag("habit_form_row_lembretes")
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
         // Máscara (domain/TimeInput.kt): primeiro dígito 3–9 é hora
         // de UM dígito — o buffer guarda no máximo 3 dígitos e
         // "9999" exibe "09:99" (o 4º dígito nem entra). Minuto 99
@@ -768,11 +780,22 @@ class AuditoriaHabitos2UiTest {
         }
         composeRule.onNodeWithTag("habit_name_field")
             .performTextInput("Treinar")
+        composeRule.onNodeWithTag("habit_form_row_frequencia")
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("X por semana")
             .performScrollTo().performClick()
         composeRule.waitForIdle()
-        // Meta semanal não tem dias de descanso (a seção some).
+        // Meta semanal não tem dias de descanso: mesmo abrindo
+        // Mais detalhes, a linha do descanso não existe.
+        composeRule.onNodeWithTag("habit_form_mais_detalhes")
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
         org.junit.Assert.assertFalse(nodesWith("Dias de descanso"))
+        org.junit.Assert.assertFalse(nodesWithTag("habit_form_row_descanso"))
+        composeRule.onNodeWithTag("habit_form_mais_detalhes")
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
         org.junit.Assert.assertTrue(nodesWith("3x"))
         // O teclado do nome cobre a parte de baixo da folha: sem
         // fechar, o clique por coordenada no stepper cai nele.
@@ -815,21 +838,29 @@ class AuditoriaHabitos2UiTest {
         composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Editar hábito")
         }
+        composeRule.onNodeWithTag("habit_form_row_frequencia")
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Dias da semana")
             .performScrollTo().performClick()
         composeRule.waitForIdle()
+        // O título da linha do descanso identifica a fileira da
+        // frequência (acima dele); as letras do descanso só compõem
+        // quando a linha dele expande.
+        composeRule.onNodeWithTag("habit_form_mais_detalhes")
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
         // Nasce com todos os dias marcados (daysOfWeek vazio vira
-        // 1..7 na folha): desmarcar os 7 da linha da frequência
-        // (linha 0; a linha 1 é o descanso). Ordem dom..sáb.
+        // 1..7 na folha): desmarcar os 7 da frequência. Ordem dom..sáb.
         for (index in 0..6) {
-            tapDayLetter(rowIndex = 0, indexInRow = index, expectedRows = 2)
+            tapDayLetter(rowIndex = 0, indexInRow = index, expectedRows = 1)
         }
         assertSheetErrorVisible("Escolha pelo menos um dia")
         tapSaveExpectBlocked()
         // Marcar seg/qua/sex (índices 1/3/5 na ordem dom..sáb).
-        tapDayLetter(rowIndex = 0, indexInRow = 1, expectedRows = 2)
-        tapDayLetter(rowIndex = 0, indexInRow = 3, expectedRows = 2)
-        tapDayLetter(rowIndex = 0, indexInRow = 5, expectedRows = 2)
+        tapDayLetter(rowIndex = 0, indexInRow = 1, expectedRows = 1)
+        tapDayLetter(rowIndex = 0, indexInRow = 3, expectedRows = 1)
+        tapDayLetter(rowIndex = 0, indexInRow = 5, expectedRows = 1)
         org.junit.Assert.assertFalse(
             nodesWith("Escolha pelo menos um dia", substring = true),
         )
@@ -851,13 +882,22 @@ class AuditoriaHabitos2UiTest {
         composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Editar hábito")
         }
+        composeRule.onNodeWithTag("habit_form_row_frequencia")
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Todo dia")
             .performScrollTo().performClick()
         composeRule.waitForIdle()
-        // Só resta a linha do descanso (ordem ISO seg..dom):
+        composeRule.onNodeWithTag("habit_form_mais_detalhes")
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("habit_form_row_descanso")
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
+        // Só resta a fileira do descanso (ordem ISO seg..dom):
         // sáb = índice 5, dom = índice 6.
-        tapDayLetter(rowIndex = 0, indexInRow = 5, expectedRows = 1)
-        tapDayLetter(rowIndex = 0, indexInRow = 6, expectedRows = 1)
+        tapDayLetter(rowIndex = 0, indexInRow = 5, expectedRows = 1, restRow = true)
+        tapDayLetter(rowIndex = 0, indexInRow = 6, expectedRows = 1, restRow = true)
         saveSheet()
         composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("folga sáb, dom", substring = true)
@@ -878,6 +918,9 @@ class AuditoriaHabitos2UiTest {
         }
         composeRule.onNodeWithTag("habit_name_field")
             .performTextInput("Beber água")
+        composeRule.onNodeWithTag("habit_form_row_tipo_meta")
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("Quantidade")
             .performScrollTo().performClick()
         composeRule.waitForIdle()
