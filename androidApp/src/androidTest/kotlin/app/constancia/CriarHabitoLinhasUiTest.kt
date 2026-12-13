@@ -260,8 +260,20 @@ class CriarHabitoLinhasUiTest {
 
     private fun saveSheet() {
         hideKeyboard()
-        // Rodapé fixo: clique direto, sem rolar a folha.
-        composeRule.onNodeWithTag("habit_save").performClick()
+        // Rodapé fixo: clique direto, sem rolar a folha. Se o toque
+        // se perder com o teclado recolhendo (run 49112086634),
+        // repete enquanto a folha seguir aberta — salvar de verdade
+        // fecha a folha e o nome some da semântica.
+        var tries = 0
+        while (nodesWithTag("habit_name_field") && tries < 4) {
+            composeRule.onNodeWithTag("habit_save").performClick()
+            runCatching {
+                composeRule.waitUntil(timeoutMillis = 5000) {
+                    !nodesWithTag("habit_name_field")
+                }
+            }
+            tries++
+        }
         composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("habit_name_field")
         }
