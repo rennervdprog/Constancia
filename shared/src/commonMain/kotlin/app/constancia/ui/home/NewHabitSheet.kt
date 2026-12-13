@@ -247,18 +247,22 @@ fun NewHabitSheet(
     val goalValue = if (goalType == GoalType.BINARY) {
         "Marcar feito"
     } else {
-        listOf(targetText.trim(), unit.trim().ifEmpty { "vezes" })
+        listOf(targetText.trim().replace('.', ','), unit.trim().ifEmpty { "vezes" })
             .filter { it.isNotEmpty() }
             .joinToString(" ")
     }
     val frequencyValue = when (freqType) {
         FrequencyType.DAILY -> "Todo dia"
         FrequencyType.WEEKLY_X -> weeklyTarget.toString() + "x por semana"
-        FrequencyType.DAYS_OF_WEEK -> days.sorted()
+        FrequencyType.DAYS_OF_WEEK -> if (days.size == 7) {
+            "Todos os dias"
+        } else {
+            days.sorted()
             .mapNotNull { DOW_SHORT.getOrNull(it - 1)?.lowercase() }
             .joinToString(", ")
             .replaceFirstChar { it.uppercase() }
             .ifEmpty { "Nenhum dia" }
+        }
     }
     val sessionValue = when (session) {
         Session.MANHA -> "Manhã"
@@ -1109,11 +1113,11 @@ private fun HabitFormRow(
             modifier = Modifier.fillMaxWidth()
                 .testTag(tag)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 10.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(28.dp)
                     .background(
                         iconBackground ?: scheme.primaryContainer,
                         CircleShape,
@@ -1127,7 +1131,7 @@ private fun HabitFormRow(
                     modifier = Modifier.size(18.dp),
                 )
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
@@ -1152,7 +1156,7 @@ private fun HabitFormRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.End,
-                    modifier = Modifier.padding(start = 12.dp)
+                    modifier = Modifier.padding(start = 8.dp)
                         .weight(1f),
                 )
                 Spacer(Modifier.width(4.dp))
@@ -1165,7 +1169,7 @@ private fun HabitFormRow(
                     "Expandir $label"
                 },
                 tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
                     .rotate(if (expanded) 180f else 0f),
             )
         }
