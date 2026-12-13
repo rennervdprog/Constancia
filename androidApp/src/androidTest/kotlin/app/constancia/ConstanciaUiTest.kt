@@ -325,7 +325,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.onNodeWithTag("create_habit").performClick()
         composeRule.onNodeWithTag("habit_name_field").performTextInput(name)
-        composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("habit_save").performClick()
         // A folha fechou = salvou (o cartão do hábito pode estar fora da tela).
         composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
         composeRule.waitForIdle()
@@ -412,6 +412,7 @@ class ConstanciaUiTest {
     fun criarHabitoPeloBotaoCentral_apareceNaHoje() {
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.onNodeWithTag("create_habit").performClick()
+        expandFormRow("habit_form_row_sessao")
         // Verifica que os chips de sessão estão visíveis (screenshot mostra o UI).
         // NOTA: o clique nos chips não dispara no emulador de teste (investigado
         // extensivamente); a lógica de sessão é coberta pelos testes unitários.
@@ -420,7 +421,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("session_opt_2").assertExists()
         composeRule.onNodeWithTag("habit_name_field").performTextInput("Beber água")
         shot("02_criando_habito")
-        composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("habit_save").performClick()
         composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
         // O cartão fica no fim do fluxo do dia: rola até ele ser composto.
         awaitText("Beber água", "home_list")
@@ -826,8 +827,9 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.onNodeWithTag("create_habit").performClick()
         composeRule.onNodeWithTag("habit_name_field").performTextInput("Água")
+        expandFormRow("habit_form_row_tipo_meta")
         composeRule.onNodeWithText("Quantidade").performClick()
-        composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("habit_save").performClick()
         composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
         // O cartão do hábito fica no fim do fluxo: rola até o stepper existir.
         awaitText("0/8 copos", "home_list")
@@ -882,7 +884,7 @@ class ConstanciaUiTest {
         // Renomear e salvar = update no mesmo cartão (segue 1 hábito só).
         composeRule.onNodeWithTag("habit_name_field")
             .performTextReplacement("Beber água gelada")
-        composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("habit_save").performClick()
         composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
         composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Beber água gelada") }
         composeRule.onNodeWithText("1 hábito ativo").assertIsDisplayed()
@@ -1237,8 +1239,9 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.onNodeWithTag("create_habit").performClick()
         composeRule.onNodeWithTag("habit_name_field").performTextInput("Água")
+        expandFormRow("habit_form_row_tipo_meta")
         composeRule.onNodeWithText("Quantidade").performClick()
-        composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("habit_save").performClick()
         composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
         awaitText("0/8 copos", "home_list")
         composeRule.onNodeWithTag("qty_inc").performScrollTo().performClick()
@@ -1621,6 +1624,8 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("create_habit").performClick()
         composeRule.onNodeWithTag("habit_name_field")
             .performTextInput("Beber água")
+        expandFormRow("habit_form_mais_detalhes")
+        expandFormRow("habit_form_row_lembretes")
         composeRule.onNodeWithTag("habit_reminder_time_field")
             .performScrollTo().performTextInput(targetDigits)
         composeRule.waitUntil(timeoutMillis = 20000) {
@@ -1628,8 +1633,7 @@ class ConstanciaUiTest {
         }
         composeRule.onNodeWithTag("habit_reminder_add").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("habit_save").performScrollTo()
-            .performClick()
+        composeRule.onNodeWithTag("habit_save").performClick()
         composeRule.waitUntil(timeoutMillis = 20000) {
             !nodesWithTag("habit_name_field")
         }
@@ -1882,10 +1886,11 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.onNodeWithTag("create_habit").performClick()
         composeRule.onNodeWithTag("habit_name_field").performTextInput("Corrida")
+        expandFormRow("habit_form_row_tipo_meta")
         composeRule.onNodeWithText("Quantidade").performClick()
         composeRule.onNodeWithTag("habit_target_field")
             .performTextReplacement("2,5")
-        composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("habit_save").performClick()
         composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
         awaitText("0/2.5 copos", "home_list")
         shot("64_meta_decimal")
@@ -1929,11 +1934,9 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("habit_name_field")
             .performTextInput("Ler")
         shot("66_primeiro_habito_folha")
-        // performScrollTo antes do clique, como o roteiro 39: com o
-        // teclado aberto, o botão Salvar nasce abaixo da dobra e o
-        // clique direto não chega nele (foi o que derrubou a rodada
-        // 820320f8 — a folha nunca fechou).
-        composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
+        // Linhas: o Salvar mora no rodapé fixo, visível com o
+        // teclado aberto — clique direto, sem rolar a folha.
+        composeRule.onNodeWithTag("habit_save").performClick()
         // A folha fecha quando o hábito salva: só então o "Ler"
         // que resta na árvore é o da Hoje — o campo também dizia
         // "Ler", então esperar só o texto não provava nada (o print
