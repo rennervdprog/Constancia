@@ -444,9 +444,10 @@ class ConstanciaUiTest {
         // cai na aba "Mais" e o teste navega p/ longe da Hoje. Sobe a
         // lista ~110px — o check sai da zona da barra e o herói (onde
         // está o texto esperado) continua composto na semântica.
-        device.swipe(160, 470, 160, 360, 12)
-        composeRule.waitForIdle()
-        composeRule.onAllNodesWithTag("habit_check")[0].performClick()
+        // Toque só com o centro do check na zona segura: o swipe
+        // fixo + performClick já caiu na barra flutuante e navegou
+        // pra longe da Hoje (run 49113898688).
+        tapTagAtCenter("habit_check")
         composeRule.waitForIdle()
         // O contador mora no herói (item 0): rolada, a lista não o
         // compõe e a espera morre mesmo com o check marcado
@@ -1297,9 +1298,9 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("tab_TAREFAS").performClick()
         composeRule.onNodeWithTag("tasks_quick_input")
             .performTextInput("Ler 10 páginas")
+        hideKeyboard()
         composeRule.onNodeWithTag("tasks_quick_add").performClick()
-        composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Ler 10 páginas") }
-        runCatching { device.pressBack() } // fecha o teclado virtual
+        awaitTextReal("Ler 10 páginas", maxSwipes = 8)
         composeRule.waitForIdle()
         // Agrupada por sessão: um dos três cabeçalhos de sessão aparece.
         composeRule.waitUntil(timeoutMillis = 20000) {
