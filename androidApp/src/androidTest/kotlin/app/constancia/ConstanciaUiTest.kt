@@ -325,6 +325,7 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("fab_create").performClick()
         composeRule.onNodeWithTag("create_habit").performClick()
         composeRule.onNodeWithTag("habit_name_field").performTextInput(name)
+        hideKeyboard()
         composeRule.onNodeWithTag("habit_save").performClick()
         // A folha fechou = salvou (o cartão do hábito pode estar fora da tela).
         composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
@@ -446,6 +447,11 @@ class ConstanciaUiTest {
         device.swipe(160, 470, 160, 360, 12)
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag("habit_check")[0].performClick()
+        composeRule.waitForIdle()
+        // O contador mora no herói (item 0): rolada, a lista não o
+        // compõe e a espera morre mesmo com o check marcado
+        // (flake repetido nas runs de 2026-12-13). Volta ao topo.
+        composeRule.onNodeWithTag("home_list").performScrollToIndex(0)
         composeRule.waitUntil(timeoutMillis = 20000) {
             nodesWith("Falta 1 item pra fechar o dia")
         }
@@ -611,6 +617,7 @@ class ConstanciaUiTest {
         expandFormRow("form_row_subtarefas")
         composeRule.onNodeWithTag("task_sub_input").performTextInput("Passo novo")
         composeRule.onNodeWithTag("task_sub_add").performClick()
+        hideKeyboard()
         composeRule.onNodeWithTag("task_save").performClick()
         composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("Tarefa auditada") }
         // Sem pressBack aqui: depois do salvar o formulário a folha
@@ -619,7 +626,7 @@ class ConstanciaUiTest {
         // a primeira versão deste teste).
         composeRule.waitForIdle()
         // O progresso da subtarefa aparece na linha recolhida.
-        awaitText("0/1 subtarefas", "tasks_list")
+        awaitTextReal("0/1 subtarefas", maxSwipes = 12)
         composeRule.waitUntil(timeoutMillis = 20000) { nodesWith("0/1 subtarefas") }
         shot("72_subtarefa_progresso")
     }
@@ -1009,6 +1016,20 @@ class ConstanciaUiTest {
                 .firstOrNull()
         }
         return found ?: error("nenhuma activity RESUMED")
+    }
+
+    /** Esconde o teclado sem pressBack (que fecharia a folha/Activity). */
+    private fun hideKeyboard() {
+        val activity = resumedActivity()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val imm = activity.getSystemService(
+                Context.INPUT_METHOD_SERVICE,
+            ) as android.view.inputmethod.InputMethodManager
+            imm.hideSoftInputFromWindow(
+                activity.window.decorView.windowToken, 0,
+            )
+        }
+        composeRule.waitForIdle()
     }
 
     /** Insets reais da janela do teste (status bar / nav bar), em px. */
