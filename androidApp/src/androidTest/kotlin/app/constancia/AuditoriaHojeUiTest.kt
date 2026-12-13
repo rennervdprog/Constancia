@@ -745,7 +745,18 @@ class AuditoriaHojeUiTest {
         assertTrue(nodesWith("feito"))
         scrollUntilText("Alongar")
         scrollUntilText("Conta vencida")
-        // Atrasada com P1 na sublinha da linha.
+        // Atrasada com P1 na sublinha da linha. O título pode compor
+        // com a sublinha ainda fora da viewport: rola até ela compor
+        // antes de afirmar (flake da run 49105275447, tentativa 2).
+        var atrasadaTries = 0
+        while (
+            composeRule.onAllNodesWithText("Atrasada", substring = true)
+                .fetchSemanticsNodes().isEmpty() && atrasadaTries < 8
+        ) {
+            device.swipe(160, 470, 160, 380, 12)
+            composeRule.waitForIdle()
+            atrasadaTries++
+        }
         assertTrue(
             composeRule.onAllNodesWithText("Atrasada", substring = true)
                 .fetchSemanticsNodes().isNotEmpty(),
