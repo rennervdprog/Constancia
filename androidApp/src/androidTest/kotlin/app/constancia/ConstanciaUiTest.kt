@@ -2599,9 +2599,23 @@ class ConstanciaUiTest {
         }
         shot("84_fase4_ano_em_pixels")
         // Tocar no quadrado abre o diário daquele dia (nota semeada).
-        tapTagAtCenter("year_pixel_$firstSeed")
-        composeRule.onNodeWithTag("diary_list").performScrollToIndex(0)
-        composeRule.waitForIdle()
+        // O toque real pode cair fora do quadrado minúsculo em
+        // execuções lentas (runs 49105275447/49108771531): repete o
+        // gesto até a nota do dia compor, sem afrouxar a prova.
+        var pixelTries = 0
+        while (!nodesWith(firstNote) && pixelTries < 4) {
+            awaitTextReal("$year em pixels", maxSwipes = 10)
+            tapTagAtCenter("year_pixel_$firstSeed")
+            composeRule.onNodeWithTag("diary_list")
+                .performScrollToIndex(0)
+            composeRule.waitForIdle()
+            runCatching {
+                composeRule.waitUntil(timeoutMillis = 5000) {
+                    nodesWith(firstNote)
+                }
+            }
+            pixelTries++
+        }
         composeRule.waitUntil(timeoutMillis = 20000) { nodesWith(firstNote) }
         // A data do editor é a do dia tocado.
         val weekdays = listOf(
