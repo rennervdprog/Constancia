@@ -643,9 +643,10 @@ fun NewHabitSheet(
                             ) {
                     SheetSectionLabel("Ícone")
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                      val iconColumns = if (maxWidth < 288.dp) 4 else 6
                       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         HABIT_ICON_KEYS
-                            .chunked(if (maxWidth < 288.dp) 4 else 6)
+                            .chunked(iconColumns)
                             .forEach { rowKeys ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -687,9 +688,10 @@ fun NewHabitSheet(
 
                     SheetSectionLabel("Cor")
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                      val colorColumns = if (maxWidth < 320.dp) 4 else 8
                       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         HabitPalette.withIndex()
-                            .chunked(if (maxWidth < 320.dp) 4 else 8)
+                            .chunked(colorColumns)
                             .forEach { rowColors ->
                               Row(
                                 modifier = Modifier.fillMaxWidth(),
