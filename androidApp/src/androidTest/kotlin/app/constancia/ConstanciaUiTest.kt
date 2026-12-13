@@ -828,7 +828,8 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("create_habit").performClick()
         composeRule.onNodeWithTag("habit_name_field").performTextInput("Água")
         expandFormRow("habit_form_row_tipo_meta")
-        composeRule.onNodeWithText("Quantidade").performClick()
+        composeRule.onNodeWithText("Quantidade")
+            .performScrollTo().performClick()
         composeRule.onNodeWithTag("habit_save").performClick()
         composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
         // O cartão do hábito fica no fim do fluxo: rola até o stepper existir.
@@ -1240,7 +1241,8 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("create_habit").performClick()
         composeRule.onNodeWithTag("habit_name_field").performTextInput("Água")
         expandFormRow("habit_form_row_tipo_meta")
-        composeRule.onNodeWithText("Quantidade").performClick()
+        composeRule.onNodeWithText("Quantidade")
+            .performScrollTo().performClick()
         composeRule.onNodeWithTag("habit_save").performClick()
         composeRule.waitUntil(timeoutMillis = 20000) { !nodesWithTag("habit_name_field") }
         awaitText("0/8 copos", "home_list")
@@ -1887,7 +1889,8 @@ class ConstanciaUiTest {
         composeRule.onNodeWithTag("create_habit").performClick()
         composeRule.onNodeWithTag("habit_name_field").performTextInput("Corrida")
         expandFormRow("habit_form_row_tipo_meta")
-        composeRule.onNodeWithText("Quantidade").performClick()
+        composeRule.onNodeWithText("Quantidade")
+            .performScrollTo().performClick()
         composeRule.onNodeWithTag("habit_target_field")
             .performTextReplacement("2,5")
         composeRule.onNodeWithTag("habit_save").performClick()
