@@ -317,7 +317,7 @@ class AuditoriaHabitos1UiTest {
         // (o CTA nasce desabilitado com o nome em branco).
         tapTagAtCenter("habits_create")
         waitTag("habit_name_field")
-        composeRule.onNodeWithTag("habit_save").performScrollTo().performClick()
+        composeRule.onNodeWithTag("habit_save").performClick()
         composeRule.waitForIdle()
         Thread.sleep(600)
         org.junit.Assert.assertTrue(nodesWithTag("habit_name_field"))
@@ -342,9 +342,15 @@ class AuditoriaHabitos1UiTest {
         tapTagAtCenter("habits_create")
         waitTag("habit_name_field")
         composeRule.onNodeWithTag("habit_name_field").performTextInput("Ler")
+        // Linhas: sessão é linha essencial; ícone/cor e integração
+        // moram em Mais detalhes, cada um na sua linha.
+        clickTagSemantics("habit_form_row_sessao")
+        clickTagSemantics("session_opt_2")
+        clickTagSemantics("habit_form_mais_detalhes")
+        clickTagSemantics("habit_form_row_icone_cor")
         clickBoxWithDesc("book")
         clickTagSemantics("habit_color_2")
-        clickTagSemantics("session_opt_2")
+        clickTagSemantics("habit_form_row_integracao")
         // Os switches não têm tag e o texto ao lado não é clicável:
         // são os únicos toggleables da tela, na ordem da folha
         // (Hoje, depois calendário do diário).
